@@ -34,7 +34,7 @@ If the configured provider fails before streaming (missing key, HTTP error), the
 ### 🔌 Real agentic tool loop
 Tool calls don't just animate — they execute:
 1. The model emits a function call (`add_calendar_event`, `toggle_smart_home_device`, `calculate_expression`, or `get_world_time`).
-2. The **server executes it**: calendar events produce a genuine timezone-aware RFC 5545 `.ics` file (`DTSTART;TZID=...`, downloadable inline or from the Activity drawer); `calculate_expression` evaluates arithmetic via a safe recursive-descent parser (no `eval`); `get_world_time` resolves live city/IANA times via `Intl.DateTimeFormat`; smart-home toggles return an explicitly *simulated* result.
+2. The **server executes it**: calendar events produce a genuine timezone-aware RFC 5545 `.ics` file (`UTC start and end times`, downloadable inline or from the Activity drawer); `calculate_expression` evaluates arithmetic via a safe recursive-descent parser (no `eval`); `get_world_time` resolves live city/IANA times via `Intl.DateTimeFormat`; smart-home toggles return an explicitly *simulated* result.
 3. The outcome is sent **back to the model** (Gemini `functionResponse` / Groq `role: "tool"`), and the confirmation it streams is grounded in what actually ran.
 4. Unknown tool names proposed by the model are rejected by a server-side allow-list.
 
