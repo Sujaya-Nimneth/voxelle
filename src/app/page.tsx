@@ -2,14 +2,7 @@
 
 import { Icon as Glyph } from '@astryxdesign/core/Icon';
 
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Activity, Search } from 'lucide-react';
@@ -33,15 +26,11 @@ import StatusBadge from '@/components/StatusBadge';
 import BrandMark, { SignalStrip } from '@/components/design/BrandMark';
 import type { AssistantStatus } from '@/types/types';
 
-const WorkspaceCommandPalette = dynamic(
-  () => import('@/components/WorkspaceCommandPalette'),
-  { ssr: false }
-);
+const WorkspaceCommandPalette = dynamic(() => import('@/components/WorkspaceCommandPalette'), {
+  ssr: false,
+});
 
-const CapabilitiesDialog = dynamic(
-  () => import('@/components/CapabilitiesDialog'),
-  { ssr: false }
-);
+const CapabilitiesDialog = dynamic(() => import('@/components/CapabilitiesDialog'), { ssr: false });
 
 const STATUS_ANNOUNCEMENTS: Record<AssistantStatus, string> = {
   idle: 'Ready',
@@ -204,11 +193,9 @@ function VoxelleWorkspace() {
     const prev = prevStatusRef.current;
     if (prev !== status) {
       prevStatusRef.current = status;
-      setLiveAnnouncement(STATUS_ANNOUNCEMENTS[status]);
+      setLiveAnnouncement(status === 'idle' && announcement ? '' : STATUS_ANNOUNCEMENTS[status]);
     }
-  }, [status]);
-
-
+  }, [status, announcement]);
 
   // Global keyboard shortcuts (⌘K CommandPalette, ⌘I Activity, ⌘, Settings, Esc mute speech)
   useEffect(() => {
@@ -330,7 +317,10 @@ function VoxelleWorkspace() {
     <>
       <VisuallyHidden>
         <Text as="span" role="status" aria-live="polite" aria-atomic="true">
-          {announcement || liveAnnouncement}
+          {liveAnnouncement}
+        </Text>
+        <Text as="span" role="status" aria-live="polite" aria-atomic="true">
+          {announcement}
         </Text>
       </VisuallyHidden>
 
@@ -340,13 +330,17 @@ function VoxelleWorkspace() {
         contentPadding={0}
         banner={
           <>
-          {storageWarning && <Text role="alert">Some history could not be loaded or saved. Copy important messages before leaving.</Text>}
-          <PermissionWarning
-            sttError={sttError}
-            sttSupported={sttSupported}
-            onDismissError={clearSttError}
-            onFocusComposer={handleFocusComposer}
-          />
+            {storageWarning && (
+              <Text role="alert">
+                Some history could not be loaded or saved. Copy important messages before leaving.
+              </Text>
+            )}
+            <PermissionWarning
+              sttError={sttError}
+              sttSupported={sttSupported}
+              onDismissError={clearSttError}
+              onFocusComposer={handleFocusComposer}
+            />
           </>
         }
         topNav={
@@ -389,9 +383,7 @@ function VoxelleWorkspace() {
                   label="Activity"
                   icon={<Glyph icon={Activity} size="sm" />}
                   endContent={
-                    badgeCount > 0 ? (
-                      <Badge variant="info" label={badgeCount} />
-                    ) : undefined
+                    badgeCount > 0 ? <Badge variant="info" label={badgeCount} /> : undefined
                   }
                   variant={activityOpen ? 'secondary' : 'ghost'}
                   size="sm"

@@ -31,7 +31,11 @@ export default function StatusBadge({ status, isDegraded }: StatusBadgeProps) {
 
   return (
     <HStack gap={1} align="center">
-      <Glyph icon={Icon} size="sm" color={isDegraded && status === 'idle' ? 'warning' : meta.variant} />
+      <Glyph
+        icon={Icon}
+        size="sm"
+        color={isDegraded && status === 'idle' ? 'warning' : meta.variant}
+      />
       <Text type="label">{isDegraded && status === 'idle' ? 'Demo mode' : meta.label}</Text>
     </HStack>
   );

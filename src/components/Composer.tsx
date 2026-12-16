@@ -3,15 +3,7 @@
 import { Icon as Glyph } from '@astryxdesign/core/Icon';
 
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Image as ImageIcon,
-  ImagePlus,
-  Mic,
-  MicOff,
-  Square,
-  Volume2,
-  VolumeX,
-} from 'lucide-react';
+import { Image as ImageIcon, ImagePlus, Mic, MicOff, Square, Volume2, VolumeX } from 'lucide-react';
 import { Button } from '@astryxdesign/core/Button';
 import {
   ChatComposer,
@@ -29,8 +21,9 @@ import type { AssistantStatus } from '@/types/types';
 import ImageDropzone, { validateAndReadImageFile } from './ImageDropzone';
 
 function hasOpenDialogOverlay(): boolean {
-  return Array.from(document.querySelectorAll('dialog[open], [role="dialog"], [aria-modal="true"]'))
-    .some(element => element.getClientRects().length > 0);
+  return Array.from(
+    document.querySelectorAll('dialog[open], [role="dialog"], [aria-modal="true"]')
+  ).some((element) => element.getClientRects().length > 0);
 }
 
 export interface ComposerProps {
@@ -74,10 +67,12 @@ export const Composer = memo(function Composer({
   const [vision, setVision] = useState<boolean | null>(null);
   useEffect(() => {
     const controller = new AbortController();
-    fetch('/api/chat', {signal: controller.signal})
-      .then(response => response.json())
-      .then(data => setVision(data.vision === true))
-      .catch(() => { if (!controller.signal.aborted) setVision(false); });
+    fetch('/api/chat', { signal: controller.signal })
+      .then((response) => response.json())
+      .then((data) => setVision(data.vision === true))
+      .catch(() => {
+        if (!controller.signal.aborted) setVision(false);
+      });
     return () => controller.abort();
   }, []);
   const tooLong = draft.length > MAX_PROMPT;
@@ -113,21 +108,33 @@ export const Composer = memo(function Composer({
   }, []);
 
   const selection = useRef(0);
-  useEffect(() => () => { selection.current++; }, []);
-  const selectFile = useCallback((file: File | null) => {
-    const id = ++selection.current;
-    onImageChange(null);
-    setFileError('');
-    if (!file) return;
-    validateAndReadImageFile(file, (url, validFile) => {
-      if (selection.current !== id) return;
-      onImageChange(url);
-      setAttachedFileName(validFile.name || 'Pasted image');
-      setShowDropzone(false);
-    }, error => {
-      if (selection.current === id) setFileError(error);
-    });
-  }, [onImageChange]);
+  useEffect(
+    () => () => {
+      selection.current++;
+    },
+    []
+  );
+  const selectFile = useCallback(
+    (file: File | null) => {
+      const id = ++selection.current;
+      onImageChange(null);
+      setFileError('');
+      if (!file) return;
+      validateAndReadImageFile(
+        file,
+        (url, validFile) => {
+          if (selection.current !== id) return;
+          onImageChange(url);
+          setAttachedFileName(validFile.name || 'Pasted image');
+          setShowDropzone(false);
+        },
+        (error) => {
+          if (selection.current === id) setFileError(error);
+        }
+      );
+    },
+    [onImageChange]
+  );
 
   // Global image paste (⌘V / Ctrl+V) when no modal overlay is active
   useEffect(() => {
@@ -174,7 +181,9 @@ export const Composer = memo(function Composer({
       <VStack gap={2}>
         {vision !== true && (
           <Text type="supporting" role="status">
-            {vision === null ? 'Checking image support…' : 'Image analysis is unavailable. Only configured Gemini can inspect attachments.'}
+            {vision === null
+              ? 'Checking image support…'
+              : 'Image analysis is unavailable. Only configured Gemini can inspect attachments.'}
           </Text>
         )}
         {uploadedImage ? (
@@ -214,7 +223,13 @@ export const Composer = memo(function Composer({
       onStop={onStopGenerating}
       isStopShown={isProcessing}
       drawer={drawerContent}
-      status={tooLong ? { type: 'error', message: 'Shorten your message to 4,000 characters.' } : fileError ? { type: 'error', message: fileError } : undefined}
+      status={
+        tooLong
+          ? { type: 'error', message: 'Shorten your message to 4,000 characters.' }
+          : fileError
+            ? { type: 'error', message: fileError }
+            : undefined
+      }
       headerContext={
         isListening && interimTranscript ? (
           <Text type="supporting" color="accent" maxLines={1}>
@@ -258,11 +273,7 @@ export const Composer = memo(function Composer({
             label={autoSpeak ? 'Mute automatic voice replies' : 'Enable automatic voice replies'}
             tooltip={autoSpeak ? 'Spoken replies on' : 'Spoken replies off'}
             icon={
-              autoSpeak ? (
-                <Glyph icon={Volume2} size="md" />
-              ) : (
-                <Glyph icon={VolumeX} size="md" />
-              )
+              autoSpeak ? <Glyph icon={Volume2} size="md" /> : <Glyph icon={VolumeX} size="md" />
             }
             variant="ghost"
             size="md"
@@ -290,13 +301,7 @@ export const Composer = memo(function Composer({
                   ? 'Stop listening'
                   : 'Start voice input'
             }
-            icon={
-              isListening ? (
-                <Glyph icon={MicOff} size="md" />
-              ) : (
-                <Glyph icon={Mic} size="md" />
-              )
-            }
+            icon={isListening ? <Glyph icon={MicOff} size="md" /> : <Glyph icon={Mic} size="md" />}
             variant={isListening ? 'primary' : 'secondary'}
             size="md"
             isDisabled={!sttSupported || isProcessing}

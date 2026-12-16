@@ -12,10 +12,11 @@ import { Text } from '@astryxdesign/core/Text';
 import type { ToolCallArgs, ToolEvent } from '@/types/types';
 
 export function downloadIcsFile(icsContent: string, title?: string) {
-  const slug = (title || 'voxelle-event')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '') || 'voxelle-event';
+  const slug =
+    (title || 'voxelle-event')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '') || 'voxelle-event';
   const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -42,10 +43,12 @@ function summarizeArgs(name: string, args: ToolCallArgs): string | undefined {
   if (name === 'get_world_time' && args.locations) {
     return String(args.locations);
   }
-  return Object.entries(args)
-    .filter(([, v]) => v !== undefined && v !== '')
-    .map(([k, v]) => `${k}: ${v}`)
-    .join(', ') || undefined;
+  return (
+    Object.entries(args)
+      .filter(([, v]) => v !== undefined && v !== '')
+      .map(([k, v]) => `${k}: ${v}`)
+      .join(', ') || undefined
+  );
 }
 
 const TOOL_LABELS: Record<string, string> = {
@@ -81,8 +84,15 @@ export default function ToolEventList({
 
   const calls: ChatToolCallItem[] = events.map((ev) => ({
     key: ev.id,
-    name: Object.hasOwn(TOOL_LABELS, ev.toolCall.name) ? TOOL_LABELS[ev.toolCall.name] : ev.toolCall.name,
-    status: ev.toolCall.status === 'executing' ? 'running' : ev.toolCall.status === 'failed' ? 'error' : 'complete',
+    name: Object.hasOwn(TOOL_LABELS, ev.toolCall.name)
+      ? TOOL_LABELS[ev.toolCall.name]
+      : ev.toolCall.name,
+    status:
+      ev.toolCall.status === 'executing'
+        ? 'running'
+        : ev.toolCall.status === 'failed'
+          ? 'error'
+          : 'complete',
     target: summarizeArgs(ev.toolCall.name, ev.toolCall.arguments),
     node: ev.simulated ? 'Simulated' : undefined,
     resultDetail: (
@@ -92,15 +102,15 @@ export default function ToolEventList({
             {ev.result}
           </Text>
         ) : null}
-            {onDismiss ? (
-              <Button
-                label="Dismiss"
-                icon={<Glyph icon={X} size="sm" />}
-                variant="ghost"
-                size="sm"
-                onClick={() => onDismiss(ev.id)}
-              />
-            ) : null}
+        {onDismiss ? (
+          <Button
+            label="Dismiss"
+            icon={<Glyph icon={X} size="sm" />}
+            variant="ghost"
+            size="sm"
+            onClick={() => onDismiss(ev.id)}
+          />
+        ) : null}
       </VStack>
     ),
   }));

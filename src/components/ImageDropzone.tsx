@@ -63,7 +63,10 @@ export default function ImageDropzone({
               return;
             }
             const file = Array.isArray(files) ? files[0] : files;
-            if (file) { setSelectedFile(file); onSelect(file); }
+            if (file) {
+              setSelectedFile(file);
+              onSelect(file);
+            }
           }}
         />
       ) : null}

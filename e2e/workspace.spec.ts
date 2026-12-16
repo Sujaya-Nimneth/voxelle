@@ -61,17 +61,47 @@ test('HTTP status codes gate invalid requests before dispatch', async ({ request
   expect(
     (
       await post(JSON.stringify({ messages: [{ role: 'user', content: 'x'.repeat(4001) }] }))
-    ).status(),
+    ).status()
   ).toBe(413);
   const image = await post(
     JSON.stringify({
       messages: [{ role: 'user', content: '' }],
       image: 'data:image/png;base64,YQ==',
-    }),
+    })
   );
   expect(await image.text()).toContain('cannot inspect images');
   for (let i = 0; i < 30; i++) await post('null');
   const limited = await post('null');
   expect(limited.status()).toBe(429);
   expect(limited.headers()['retry-after']).toBe('60');
+});
+
+test('closed overlays restore focus and obsolete paste reads cannot replace a newer image', async ({
+  page,
+}) => {
+  const composer = page.getByRole('textbox').first();
+  await composer.focus();
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('dialog').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(composer).toBeFocused();
+  await page.evaluate(() => {
+    const reads: FileReader[] = [];
+    FileReader.prototype.readAsDataURL = function () {
+      reads.push(this);
+    };
+    for (const name of ['older.png', 'newer.png']) {
+      const data = new DataTransfer();
+      data.items.add(new File(['test'], name, { type: 'image/png' }));
+      window.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data }));
+    }
+    for (const reader of reads.reverse()) {
+      Object.defineProperty(reader, 'result', { value: 'data:image/png;base64,YQ==' });
+      reader.dispatchEvent(new Event('load'));
+    }
+  });
+  await expect(page.getByText('newer.png').first()).toBeVisible();
+  await expect(page.getByText('older.png')).toHaveCount(0);
+  await expect(page.getByText(/Image analysis is unavailable/)).toBeVisible();
 });
