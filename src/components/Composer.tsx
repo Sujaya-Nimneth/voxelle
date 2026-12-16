@@ -98,6 +98,23 @@ export const Composer = memo(function Composer({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, []);
 
+  const selection = useRef(0);
+  useEffect(() => () => { selection.current++; }, []);
+  const selectFile = useCallback((file: File | null) => {
+    const id = ++selection.current;
+    onImageChange(null);
+    setFileError('');
+    if (!file) return;
+    validateAndReadImageFile(file, (url, validFile) => {
+      if (selection.current !== id) return;
+      onImageChange(url);
+      setAttachedFileName(validFile.name || 'Pasted image');
+      setShowDropzone(false);
+    }, error => {
+      if (selection.current === id) setFileError(error);
+    });
+  }, [onImageChange]);
+
   // Global image paste (⌘V / Ctrl+V) when no modal overlay is active
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
@@ -109,15 +126,7 @@ export const Composer = memo(function Composer({
           const pasted = item.getAsFile();
           if (pasted) {
             e.preventDefault();
-            validateAndReadImageFile(
-              pasted,
-              (url, validFile) => {
-                onImageChange(url);
-                setAttachedFileName(validFile.name || 'Pasted image');
-                setFileError('');
-              },
-              (err) => setFileError(err)
-            );
+            selectFile(pasted);
             return;
           }
         }
@@ -125,7 +134,7 @@ export const Composer = memo(function Composer({
     };
     window.addEventListener('paste', onPaste);
     return () => window.removeEventListener('paste', onPaste);
-  }, [onImageChange]);
+  }, [selectFile]);
 
   const submitMessage = useCallback(
     (rawValue?: string) => {
@@ -156,7 +165,7 @@ export const Composer = memo(function Composer({
               color="blue"
               icon={<ImageIcon size={14} aria-hidden="true" />}
               onRemove={() => {
-                onImageChange(null);
+                selectFile(null);
                 setAttachedFileName('Attached image');
               }}
             />
@@ -172,15 +181,7 @@ export const Composer = memo(function Composer({
         <ImageDropzone
           image={uploadedImage}
           isDropzoneVisible={showDropzone || !uploadedImage}
-          onFileError={setFileError}
-          onImageChange={(url, fileName) => {
-            onImageChange(url);
-            if (fileName) setAttachedFileName(fileName);
-            if (url) {
-              setShowDropzone(false);
-              setFileError('');
-            }
-          }}
+          onSelect={selectFile}
         />
       </VStack>
     </ChatComposerDrawer>
@@ -220,15 +221,7 @@ export const Composer = memo(function Composer({
               setFileError('Only image files can be attached.');
               return;
             }
-            validateAndReadImageFile(
-              firstImage,
-              (url, validFile) => {
-                onImageChange(url);
-                setAttachedFileName(validFile.name);
-                setFileError('');
-              },
-              (err) => setFileError(err)
-            );
+            selectFile(firstImage);
           }}
         />
       }
@@ -287,7 +280,7 @@ export const Composer = memo(function Composer({
             }
             variant={isListening ? 'primary' : 'secondary'}
             size="md"
-            isDisabled={!sttSupported}
+            isDisabled={!sttSupported || isProcessing}
             onClick={onToggleListening}
           />
         </HStack>

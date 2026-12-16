@@ -32,6 +32,7 @@ export function useAssistant() {
     isListening,
     startListening,
     stopListening,
+    cancelListening,
     clearTranscript,
     clearError: clearSttError,
     error: sttError,
@@ -62,8 +63,7 @@ export function useAssistant() {
 
   const {
     status,
-    setStatus,
-    statusRef,
+
     messages,
     setMessages,
     toolEvents,
@@ -75,7 +75,7 @@ export function useAssistant() {
     isDegraded,
     degradedReason,
     processMessage,
-    sendTextMessage,
+    sendTextMessage: sendTyped,
     stopGenerating,
     retryLastMessage,
     speakMessage,
@@ -142,6 +142,7 @@ export function useAssistant() {
   const handleSwitchConversation = useCallback(
     (id: string) => {
       if (id === activeConversationId) return;
+      cancelListening();
       stopSpeaking();
       resetConversation();
       const stored = readActive(id);
@@ -149,17 +150,18 @@ export function useAssistant() {
       setMessages(stored);
       switchTo(id);
     },
-    [activeConversationId, readActive, resetConversation, setMessages, stopSpeaking, switchTo]
+    [cancelListening, activeConversationId, readActive, resetConversation, setMessages, stopSpeaking, switchTo]
   );
 
   const handleNewConversation = useCallback((): string => {
+    cancelListening();
     stopSpeaking();
     const empty: Message[] = [];
     suppressPersistSnapshotRef.current = empty;
     resetConversation();
     setMessages(empty);
     return createNew();
-  }, [createNew, resetConversation, setMessages, stopSpeaking]);
+  }, [cancelListening, createNew, resetConversation, setMessages, stopSpeaking]);
 
   const handleDeleteConversation = useCallback(
     (id: string): string | null => {
@@ -193,24 +195,13 @@ export function useAssistant() {
     processMessage(textToProcess, uploadedImage);
   }, [transcript, isBusy, clearTranscript, processMessage, uploadedImage]);
 
-  // Sync listening status
-  useEffect(() => {
-    if (isListening && statusRef.current === 'idle') {
-      setStatus('listening');
-      addSessionEvent('Microphone open', 'Browser speech recognition', 'normal');
-    } else if (!isListening && statusRef.current === 'listening') {
-      setStatus('idle');
-    }
-  }, [isListening, statusRef, setStatus, addSessionEvent]);
-
-  // Sync speaking status
-  useEffect(() => {
-    if (isSpeaking && statusRef.current !== 'speaking') {
-      setStatus('speaking');
-    }
-  }, [isSpeaking, statusRef, setStatus]);
+  const sendTextMessage = useCallback((text: string) => {
+    cancelListening();
+    return sendTyped(text);
+  }, [cancelListening, sendTyped]);
 
   const toggleListening = useCallback(() => {
+    if (isBusy()) return;
     if (isListening) {
       stopListening();
       addSessionEvent('Listening paused', 'Mic closed', 'normal');
@@ -219,10 +210,12 @@ export function useAssistant() {
       stopSpeaking();
       startListening();
     }
-  }, [isListening, startListening, stopListening, stopSpeaking, addSessionEvent]);
+  }, [isBusy, isListening, startListening, stopListening, stopSpeaking, addSessionEvent]);
 
   return {
-    status,
+    status: status === 'processing' ? status : isListening ? 'listening' as const :
+      isSpeaking ? 'speaking' as const : 'idle' as const,
+    cancelListening,
     messages,
     toolEvents,
     sessionEvents,

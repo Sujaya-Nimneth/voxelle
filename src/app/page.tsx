@@ -50,6 +50,7 @@ const STATUS_ANNOUNCEMENTS: Record<AssistantStatus, string> = {
 
 function VoxelleWorkspace() {
   const {
+    cancelListening,
     storageWarning,
     status,
     messages,
@@ -245,7 +246,9 @@ function VoxelleWorkspace() {
         !settingsOpen &&
         !activityOpen
       ) {
-        if (status === 'processing') {
+        if (status === 'listening') {
+          cancelListening();
+        } else if (status === 'processing') {
           e.preventDefault();
           stopGenerating();
           setLiveAnnouncement('Generation stopped');
@@ -260,6 +263,7 @@ function VoxelleWorkspace() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     activityOpen,
+    cancelListening,
     capabilitiesOpen,
     commandPaletteOpen,
     handleToggleActivity,
@@ -296,6 +300,7 @@ function VoxelleWorkspace() {
   const composerElement = useMemo(
     () => (
       <Composer
+        key={activeConversationId}
         status={status}
         isListening={isListening}
         sttSupported={sttSupported}
@@ -312,6 +317,7 @@ function VoxelleWorkspace() {
       />
     ),
     [
+      activeConversationId,
       status,
       isListening,
       sttSupported,

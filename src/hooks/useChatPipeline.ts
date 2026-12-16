@@ -41,7 +41,8 @@ export function useChatPipeline({
   const [isDegraded, setIsDegraded] = useState(false);
   const [degradedReason, setDegradedReason] = useState<string | null>(null);
 
-  const statusRef = useRef<AssistantStatus>('idle');
+  const autoSpeakRef = useRef(autoSpeak);
+  useEffect(() => { autoSpeakRef.current = autoSpeak; }, [autoSpeak]);
   const abortControllerRef = useRef<AbortController | null>(null);
   const isNetworkBusyRef = useRef(false);
   const requestGenerationRef = useRef(0);
@@ -53,11 +54,6 @@ export function useChatPipeline({
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
-
-  // Sync statusRef for outside-readers (listening/speaking coordination).
-  useEffect(() => {
-    statusRef.current = status;
-  }, [status]);
 
   // Handle image upload with auto-downscaling. A monotonic token guards the
   // async optimization: two rapid selections can't resolve out of order and
@@ -150,6 +146,8 @@ export function useChatPipeline({
         setMessages((prev) => [...prev, userMessage]);
       }
 
+      // Transfer ownership at dispatch. A later selection belongs to the next turn.
+      if (!isRetry && image) setUploadedImage(null);
       setStatus('processing');
 
       const signalLabel = userMessage.content || 'Visual signal';
@@ -337,18 +335,15 @@ export function useChatPipeline({
           addSessionEvent('Response truncated', why, 'warn');
         }
 
-        if (userMessage.image) {
-          setUploadedImage(null);
-        }
+
 
         isNetworkBusyRef.current = false;
 
         // Voice playback if autoSpeak is enabled and TTS is supported
-        if (autoSpeak && ttsSupported && finalText && !wasTruncated) {
-          setStatus('speaking');
+        if (autoSpeakRef.current && ttsSupported && finalText && !wasTruncated) {
+          setStatus('idle');
           addSessionEvent('Voice response active', 'Browser speech synthesis', 'normal');
           speak(finalText, () => {
-            setStatus('idle');
             addSessionEvent('Workspace nominal', 'Awaiting input', 'normal');
           });
         } else {
@@ -404,7 +399,7 @@ export function useChatPipeline({
         addSessionEvent('Signal interrupted', 'Retry available', 'warn');
       }
     },
-    [autoSpeak, ttsSupported, speak, stopSpeaking, addSessionEvent, appendSystemError]
+    [ttsSupported, speak, stopSpeaking, addSessionEvent, appendSystemError]
   );
 
   // Retry the last user prompt if failed — reuses the existing turn rather
@@ -441,12 +436,11 @@ export function useChatPipeline({
   // appended to history.
   const speakMessage = useCallback(
     (text: string) => {
-      if (!text.trim()) return;
+      if (isNetworkBusyRef.current || !text.trim()) return;
       stopSpeaking();
-      setStatus('speaking');
+      setStatus('idle');
       addSessionEvent('Voice response active', 'Browser speech synthesis', 'normal');
       speak(text, () => {
-        setStatus('idle');
         addSessionEvent('Workspace nominal', 'Awaiting input', 'normal');
       });
     },
@@ -479,8 +473,7 @@ export function useChatPipeline({
   return useMemo(
     () => ({
       status,
-      setStatus,
-      statusRef,
+
       messages,
       setMessages,
       toolEvents,

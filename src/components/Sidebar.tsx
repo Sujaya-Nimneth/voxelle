@@ -103,7 +103,7 @@ function Sidebar({
                 ? degradedReason
                 : activeModel
                   ? `Model: ${activeModel}`
-                  : 'Microphone audio stays in your browser; messages go to the assistant API.'}
+                  : 'The meter runs locally. Your browser may send audio to a speech recognition service.'}
             </Text>
           </VStack>
         }

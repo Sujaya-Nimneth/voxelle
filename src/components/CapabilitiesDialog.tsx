@@ -105,7 +105,7 @@ export default function CapabilitiesDialog({
                       <Badge variant="success" label="Local DSP" />
                     </HStack>
                     <Text type="supporting" color="secondary">
-                      Uses Web Speech recognition, live FFT audio meter visualization, and browser speech synthesis without sending raw mic streams to external servers.
+                      The meter runs locally. Your browser may send audio to a speech recognition service.
                     </Text>
                   </VStack>
                 </Card>

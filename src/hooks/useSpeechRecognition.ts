@@ -62,6 +62,7 @@ interface UseSpeechRecognitionReturn {
   isListening: boolean;
   startListening: () => void;
   stopListening: () => void;
+  cancelListening: () => void;
   clearTranscript: () => void;
   clearError: () => void;
   error: string | null;
@@ -192,7 +193,26 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
     }
   }, []);
 
-  useEffect(() => {
+  const cancelListening = useCallback(() => {
+    const current = recognitionRef.current;
+    recognitionRef.current = null;
+    current?.abort();
+    stopAudioAnalyser();
+    setIsListening(false);
+    setTranscript('');
+    setInterimTranscript('');
+    setError(null);
+  }, [stopAudioAnalyser]);
+
+  useEffect(() => () => {
+    const current = recognitionRef.current;
+    recognitionRef.current = null;
+    current?.abort();
+    stopAudioAnalyser();
+  }, [stopAudioAnalyser]);
+
+  const startListening = useCallback(() => {
+    cancelListening();
     if (typeof window === 'undefined') return;
 
     const SpeechRecognition =
@@ -207,6 +227,7 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
     recognition.maxAlternatives = 1;
 
     recognition.onresult = (event: SpeechRecognitionEvent) => {
+      if (recognitionRef.current !== recognition) return;
       let interim = '';
       let final = '';
 
@@ -235,6 +256,9 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
     };
 
     recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
+      setInterimTranscript('');
       if (event.error === 'aborted') {
         // Deliberate abort (new session or unmount): still release the mic
         // stream and meter loop; just don't surface it as a user-facing error.
@@ -267,20 +291,14 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
     };
 
     recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
+      setInterimTranscript('');
       stopAudioAnalyser();
       setIsListening(false);
     };
 
     recognitionRef.current = recognition;
-
-    return () => {
-      recognition.abort();
-      stopAudioAnalyser();
-    };
-  }, [stopAudioAnalyser]);
-
-  const startListening = useCallback(() => {
-    if (!recognitionRef.current || !isSupported) return;
 
     setError(null);
     setTranscript('');
@@ -294,7 +312,7 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
     } catch (err) {
       console.warn('Speech recognition already active or unavailable:', err);
     }
-  }, [isSupported, startAudioAnalyser]);
+  }, [cancelListening, startAudioAnalyser, stopAudioAnalyser]);
 
   const stopListening = useCallback(() => {
     if (!recognitionRef.current) return;
@@ -323,6 +341,7 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
     isListening,
     startListening,
     stopListening,
+    cancelListening,
     clearTranscript,
     clearError,
     error,
