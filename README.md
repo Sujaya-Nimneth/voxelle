@@ -90,7 +90,7 @@ Design notes worth reading in the source:
 - **Astryx v0.7.13** (`@astryxdesign/core`, custom `src/themes/voxelle/voxelleTheme.ts`) · **Tailwind CSS v4** · **lucide-react** · **Inter** (`next/font`)
 - **Web Speech API** (STT/TTS) · **Web Audio API** (analyser)
 - Google Generative Language API · Groq Cloud API
-- Tests: native **Node.js test runner** (no test framework dependency)
+- Tests use the **Node.js test runner** and Playwright with Chromium
 
 ---
 
@@ -121,12 +121,16 @@ Keys live only in `.env.local` (gitignored) and are never sent to the client.
 ### Tests
 
 ```bash
-npm test                     # 63 tests: stream parsing, tool executors, .ics generation,
+npm test                     # Offline tests for stream parsing, tool executors, .ics generation,
                              # math/world-clock tools, provider helpers, speech chunks
 npm run lint                 # eslint (repo-wide)
 npx tsc --noEmit             # strict typecheck (src + tests)
 npm run build
 npx astryx doctor --built .next
+npx astryx doctor --built .
+npx playwright install chromium
+npm run test:browser
+VOXELLE_PROFILE=1 npx playwright test performance
 ```
 
 ---
@@ -134,8 +138,8 @@ npx astryx doctor --built .next
 ## ⚠️ Honest limitations
 
 - **Smart home is simulated.** There is no device hub; tool results are labeled as simulated everywhere they appear.
-- **The rate limiter is in-memory** (per serverless instance). It slows casual abuse, not determined attackers — fine for a demo, not for a public paid-key deployment.
-- **STT/TTS depend on the browser.** Web Speech recognition works in Chrome/Edge/Safari; Firefox gets text-only mode with a visible notice.
+- **Local rate limits are per instance.** Configure the shared quota and authenticated proxy described below before exposing a paid deployment.
+- **STT/TTS depend on the browser.** Browser recognition may transmit audio to a speech service. Unsupported browsers offer text input.
 - **No streaming TTS** — speech begins after the reply completes.
 - History lives in `localStorage`: per-device, capped, and images are stripped before storing.
 
