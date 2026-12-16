@@ -35,7 +35,7 @@ function useIsMobile(breakpointPx = 767): boolean {
   return isMobile;
 }
 
-export interface ActivityRailProps {
+interface ActivityRailProps {
   isOpen: boolean;
   onOpenChange: (open: boolean) => void;
   status: AssistantStatus;

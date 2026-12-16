@@ -11,7 +11,7 @@ import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { Text } from '@astryxdesign/core/Text';
 import type { ToolCallArgs, ToolEvent } from '@/types/types';
 
-export function downloadIcsFile(icsContent: string, title?: string) {
+function downloadIcsFile(icsContent: string, title?: string) {
   const slug =
     (title || 'voxelle-event')
       .toLowerCase()

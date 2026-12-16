@@ -68,7 +68,7 @@ const STARTER_PROMPTS = [
   },
 ] as const;
 
-export interface ChatLogProps {
+interface ChatLogProps {
   messages: Message[];
   status: AssistantStatus;
   toolEvents: ToolEvent[];

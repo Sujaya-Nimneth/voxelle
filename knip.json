@@ -1,0 +1,9 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/astryx-themes.ts",
+    "src/themes/voxelle/voxelle.js",
+    "src/themes/voxelle/voxelleTheme.ts",
+    "src/themes/voxelle/voxelleTheme.doc.mjs"
+  ]
+}

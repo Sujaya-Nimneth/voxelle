@@ -105,3 +105,67 @@ test('closed overlays restore focus and obsolete paste reads cannot replace a ne
   await expect(page.getByText('older.png')).toHaveCount(0);
   await expect(page.getByText(/Image analysis is unavailable/)).toBeVisible();
 });
+
+test('accessible status cues, polite live regions, aria-busy streaming and reduced motion', async ({
+  page,
+}) => {
+  expect(
+    await page.evaluate(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches),
+  ).toBe(true);
+  expect(
+    await page.evaluate(() => parseFloat(getComputedStyle(document.body).animationDuration)),
+  ).toBeLessThanOrEqual(0.001);
+
+  const readyLabel = page.getByText('Ready', { exact: true }).first();
+  await expect(readyLabel).toBeVisible();
+  expect(await readyLabel.locator('..').locator('svg').count()).toBeGreaterThanOrEqual(1);
+
+  await page.evaluate(() => {
+    const originalFetch = window.fetch;
+    window.fetch = async (input, init) => {
+      if (input !== '/api/chat' || init?.method !== 'POST') {
+        return originalFetch(input, init);
+      }
+      const encoder = new TextEncoder();
+      const gate = new Promise<void>((resolve) => {
+        (window as unknown as { __finishStream?: () => void }).__finishStream = resolve;
+      });
+      return new Response(
+        new ReadableStream({
+          async start(controller) {
+            const emit = (value: unknown) =>
+              controller.enqueue(encoder.encode(JSON.stringify(value) + '\n'));
+            emit({ type: 'meta', provider: 'mock', degraded: false });
+            emit({ type: 'delta', text: 'First chunk. ' });
+            await gate;
+            emit({ type: 'delta', text: 'Final chunk.' });
+            emit({ type: 'done' });
+            controller.close();
+          },
+        }),
+        { headers: { 'Content-Type': 'application/x-ndjson' } },
+      );
+    };
+  });
+
+  const composer = page.getByRole('textbox').first();
+  await composer.fill('Hello accessibility');
+  await composer.press('Enter');
+
+  const log = page.getByRole('log');
+  await expect(log).toContainText('First chunk.');
+  await expect(log).toHaveAttribute('aria-busy', 'true');
+  await expect(log).toHaveAttribute('aria-live', 'off');
+  await expect(page.getByText('Thinking', { exact: true }).first()).toBeVisible();
+
+  const liveRegions = page.locator('[role="status"][aria-live="polite"][aria-atomic="true"]');
+  await expect(liveRegions.filter({ hasText: 'Thinking' })).toHaveCount(1);
+  await expect(liveRegions.filter({ hasText: 'First chunk' })).toHaveCount(0);
+
+  await page.evaluate(() => (window as unknown as { __finishStream?: () => void }).__finishStream?.());
+
+  await expect(log).toContainText('First chunk. Final chunk.');
+  await expect(log).not.toHaveAttribute('aria-busy', 'true');
+  await expect(liveRegions.filter({ hasText: 'First chunk. Final chunk.' })).toHaveCount(1);
+  await expect(readyLabel).toBeVisible();
+});

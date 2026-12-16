@@ -27,7 +27,7 @@ import { Text } from '@astryxdesign/core/Text';
 import type { ConversationMeta } from '@/hooks/useConversations';
 import BrandMark from './design/BrandMark';
 
-export interface SidebarProps {
+interface SidebarProps {
   conversations: ConversationMeta[];
   activeConversationId: string | null;
   onSelectConversation: (id: string) => void;

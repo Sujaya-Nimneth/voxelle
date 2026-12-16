@@ -24,7 +24,10 @@ jobs:
         run: npm run lint
 
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: npm run typecheck
+
+      - name: Dead code
+        run: npm run check:deadcode
 
       - name: Test
         run: npm test
