@@ -13,7 +13,7 @@ const legacyKey = 'voxelle_chat_history';
 const activeKey = 'voxelle_active_conversation';
 const threadKey = (id: string) => 'voxelle_conv_' + id;
 
-export function titleFromMessages(messages: Message[]) {
+function titleFromMessages(messages: Message[]) {
   const title = messages.find((m) => m.role === 'user' && m.content.trim())?.content.trim();
   return title ? title.slice(0, 42) + (title.length > 42 ? '…' : '') : 'New conversation';
 }

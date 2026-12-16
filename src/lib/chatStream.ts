@@ -1,6 +1,6 @@
 import type { ChatStreamEvent, Message, ToolCall } from '@/types/types';
 
-export type StreamMetaEvent = Extract<ChatStreamEvent, { type: 'meta' }>;
+type StreamMetaEvent = Extract<ChatStreamEvent, { type: 'meta' }>;
 
 export interface ChatStreamHandlers {
   onMeta?: (meta: StreamMetaEvent) => void;

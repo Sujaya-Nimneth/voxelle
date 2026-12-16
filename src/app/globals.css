@@ -69,21 +69,13 @@
   }
 
   /* Tabular figures everywhere a counter or time updates */
-  .num,
-  time,
-  [data-num] {
+  time {
     font-variant-numeric: tabular-nums;
   }
 }
 
 /* Respect prefers-reduced-motion: neutralize decorative loops and motion */
 @media (prefers-reduced-motion: reduce) {
-  .animate-pulse,
-  .animate-ping,
-  .animate-spin {
-    animation: none;
-  }
-
   *,
   *::before,
   *::after {

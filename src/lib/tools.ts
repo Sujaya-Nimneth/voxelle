@@ -2,7 +2,7 @@ import type { ToolCall } from '@/types/types';
 
 // ─── Tool Definitions (standard JSON Schema, with Gemini REST uppercasing helper) ───
 
-export interface ToolSchemaProperty {
+interface ToolSchemaProperty {
   type: 'string' | 'number' | 'boolean' | 'object' | 'array';
   description: string;
   enum?: string[];

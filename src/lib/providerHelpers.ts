@@ -1,6 +1,6 @@
 import type { Message } from '@/types/types';
 
-export type GeminiFunctionCall = { name: string; args?: unknown };
+type GeminiFunctionCall = { name: string; args?: unknown };
 
 export type GeminiPart =
   | {

@@ -186,7 +186,7 @@ function tokenizeMath(input: string): MathToken[] | null {
   return tokens;
 }
 
-export function evaluateMathExpression(expr: string): number | null {
+function evaluateMathExpression(expr: string): number | null {
   const tokens = tokenizeMath(expr);
   if (!tokens || tokens.length === 0) return null;
 
@@ -263,7 +263,7 @@ export function evaluateMathExpression(expr: string): number | null {
   return result;
 }
 
-export function formatCalculatedNumber(value: number): string {
+function formatCalculatedNumber(value: number): string {
   const normalized = Number(value.toFixed(10));
   return Number.isInteger(normalized) ? String(normalized) : normalized.toString();
 }
@@ -292,13 +292,13 @@ const CITY_TIMEZONES: Record<string, { label: string; timeZone: string }> = {
   gmt: { label: 'GMT', timeZone: 'UTC' },
 };
 
-export interface WorldTimeEntry {
+interface WorldTimeEntry {
   label: string;
   timeZone: string;
   formatted: string;
 }
 
-export function resolveWorldTimes(
+function resolveWorldTimes(
   locations: string,
   now: Date = new Date()
 ): { entries: WorldTimeEntry[]; unknown: string[] } {

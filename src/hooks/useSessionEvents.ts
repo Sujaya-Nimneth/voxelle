@@ -7,7 +7,7 @@ import type { SessionEvent } from '@/types/types';
 
 // Initial telemetry entries. Everything here is true: the tool count comes
 // from the actual definitions, and no fictional status strings.
-export function createInitialSessionEvents(now: number): SessionEvent[] {
+function createInitialSessionEvents(now: number): SessionEvent[] {
   return [
     {
       id: 'init-1',
