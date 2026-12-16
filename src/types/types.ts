@@ -21,7 +21,7 @@ export interface ToolCall {
   arguments: ToolCallArgs;
   // Tool calls arrive already executing on the server; 'pending' was never
   // observable by the client, so it doesn't exist in the protocol.
-  status: 'executing' | 'completed';
+  status: 'executing' | 'completed' | 'failed';
 }
 
 export interface ToolEvent {

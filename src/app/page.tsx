@@ -71,6 +71,7 @@ function VoxelleWorkspace() {
     toggleListening,
     sendTextMessage,
     stopGenerating,
+    retryBlocked,
     retryLastMessage,
     dismissToolEvent,
     stopSpeaking,
@@ -433,6 +434,7 @@ function VoxelleWorkspace() {
           onDismissToolEvent={dismissToolEvent}
           onSelectPrompt={sendTextMessage}
           onSpeakMessage={speakMessage}
+          retryBlocked={retryBlocked}
           onRetryLastMessage={retryLastMessage}
           ttsSupported={ttsSupported}
           isDegraded={isDegraded}

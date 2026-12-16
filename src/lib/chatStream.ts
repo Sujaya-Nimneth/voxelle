@@ -89,7 +89,7 @@ export async function readChatStream(
           // A parseable-but-malformed line may carry no message; never
           // propagate undefined into caller checks.
           handlers.onError?.(event.message || 'The assistant stream reported an error.');
-          break;
+          return { done: false };
         case 'done':
           result = { done: true, finishReason: event.finishReason };
           handlers.onDone?.();
@@ -123,4 +123,11 @@ export async function readChatStream(
     reader.releaseLock();
   }
   return result;
+}
+
+export function turnOutcome(result: ChatStreamResult, text: string, cancelled = false) {
+  if (cancelled) return 'cancelled';
+  if (!text.trim()) return 'failed';
+  if (!result.done || (result.finishReason && result.finishReason !== 'STOP')) return 'interrupted';
+  return 'complete';
 }

@@ -9,7 +9,6 @@ import {
   Clock,
   Copy,
   Lightbulb,
-  RefreshCw,
   Volume2,
 } from 'lucide-react';
 import { Banner } from '@astryxdesign/core/Banner';
@@ -74,6 +73,7 @@ export interface ChatLogProps {
   onDismissToolEvent: (id: string) => void;
   onSelectPrompt: (prompt: string) => void;
   onSpeakMessage: (text: string) => void;
+  retryBlocked: boolean;
   onRetryLastMessage: () => void;
   ttsSupported: boolean;
   isDegraded?: boolean;
@@ -87,6 +87,7 @@ function ChatLog({
   onDismissToolEvent,
   onSelectPrompt,
   onSpeakMessage,
+  retryBlocked,
   onRetryLastMessage,
   ttsSupported,
   isDegraded,
@@ -95,6 +96,15 @@ function ChatLog({
   const showToast = useToast();
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
 
+  const retry = (
+    <Button
+      label={retryBlocked ? 'Wait to retry' : 'Retry'}
+      isDisabled={retryBlocked || status === 'processing'}
+      size="sm"
+      variant="secondary"
+      onClick={onRetryLastMessage}
+    />
+  );
   const anyStreaming = messages.some((m) => m.isStreaming);
   const showThinkingSkeleton =
     status === 'processing' &&
@@ -195,6 +205,7 @@ function ChatLog({
                   className={useContentVisibility ? 'vox-cv-auto' : undefined}
                 >
                   {msg.content}
+                  {idx === messages.length - 1 && retry}
                 </ChatSystemMessage>
               );
             }
@@ -232,7 +243,7 @@ function ChatLog({
                             size="sm"
                             onClick={() => handleCopy(msg)}
                           />
-                          {ttsSupported && !msg.truncated ? (
+                          {ttsSupported && status !== 'processing' && !msg.truncated ? (
                             <IconButton
                               label="Read reply aloud"
                               tooltip="Speak aloud"
@@ -240,15 +251,6 @@ function ChatLog({
                               variant="ghost"
                               size="sm"
                               onClick={() => onSpeakMessage(msg.content)}
-                            />
-                          ) : null}
-                          {isLast && msg.truncated ? (
-                            <Button
-                              label="Retry"
-                              icon={<RefreshCw size={13} aria-hidden="true" />}
-                              variant="secondary"
-                              size="sm"
-                              onClick={onRetryLastMessage}
                             />
                           ) : null}
                         </HStack>
@@ -284,16 +286,7 @@ function ChatLog({
                         status="warning"
                         title="Response interrupted"
                         description="This reply ended before finishing and was excluded from spoken playback."
-                        endContent={
-                          isLast ? (
-                            <Button
-                              label="Retry"
-                              size="sm"
-                              variant="secondary"
-                              onClick={onRetryLastMessage}
-                            />
-                          ) : undefined
-                        }
+                        endContent={isLast ? retry : undefined}
                       />
                     ) : null}
                   </VStack>
