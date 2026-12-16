@@ -25,7 +25,7 @@ One server route (`/api/chat`) streams a uniform **NDJSON event protocol** (`met
 
 | Provider | Notes |
 | :--- | :--- |
-| **Google Gemini** (`gemini-2.0-flash`) | Multimodal — image attachments are read by the model. |
+| **Google Gemini** (`gemini-3.6-flash`) | Multimodal — image attachments are read by the model. |
 | **Groq** (`llama-3.3-70b-versatile`) | Ultra-low-latency token streaming (text-only). |
 | **Demo mode** | Default. Full simulated pipeline, no keys required. |
 
@@ -112,7 +112,7 @@ Open [http://localhost:3000](http://localhost:3000). With no configuration, Voxe
 | :--- | :--- | :--- | :--- |
 | `AI_PROVIDER` | `gemini` · `groq` · `mock` | `mock` | Which engine serves `/api/chat`. |
 | `GEMINI_API_KEY` | — | — | Required when `AI_PROVIDER=gemini`. |
-| `GEMINI_MODEL` | — | `gemini-2.0-flash` | Any Gemini model id. |
+| `GEMINI_MODEL` | — | `gemini-3.6-flash` | Any Gemini model id. |
 | `GROQ_API_KEY` | — | — | Required when `AI_PROVIDER=groq`. |
 | `GROQ_MODEL` | — | `llama-3.3-70b-versatile` | Any Groq model id. |
 
@@ -151,3 +151,7 @@ npx astryx doctor --built .next
 ## 📄 License
 
 [MIT](./LICENSE)
+
+### Gemini migration
+
+Remove any old `GEMINI_MODEL=gemini-2.0-flash` override or set a supported model explicitly. The default is now `gemini-3.6-flash`. The server preserves signed model parts across tool calls and allows 2,048 output tokens. Test your model and quota before deploying. With a test key in the environment, run `VOXELLE_LIVE=1 node --test tests/live.test.ts` to send three synthetic requests to Google. These calls may incur provider charges.

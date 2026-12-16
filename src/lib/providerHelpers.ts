@@ -3,6 +3,7 @@ import type { Message } from '@/types/types';
 export type GeminiFunctionCall = { name: string; args?: unknown };
 
 export type GeminiPart =
+  | { thoughtSignature?: string; thought?: boolean; text?: string; functionCall?: GeminiFunctionCall }
   | { text: string }
   | { inline_data: { mime_type: string; data: string } }
   | { functionCall: GeminiFunctionCall }
@@ -25,6 +26,7 @@ export interface RawGeminiCandidate {
     parts?: Array<{
       text?: string;
       thought?: boolean;
+      thoughtSignature?: string;
       functionCall?: GeminiFunctionCall;
     }>;
   };
@@ -109,7 +111,7 @@ export function coalesceGeminiModelParts(parts: GeminiPart[]): GeminiPart[] {
   const merged: GeminiPart[] = [];
   for (const part of parts) {
     const prev = merged[merged.length - 1];
-    if ('text' in part && prev && 'text' in prev) {
+    if ('text' in part && part.text && prev && 'text' in prev && prev.text) {
       prev.text += part.text;
     } else {
       merged.push('text' in part ? { text: part.text } : part);
