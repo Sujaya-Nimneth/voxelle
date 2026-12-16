@@ -6,7 +6,7 @@ import type { Message } from '@/types/types';
 import { MAX_HISTORY_FOR_API } from '../../../lib/chatResponse.ts';
 
 const MAX_MESSAGES_COUNT = MAX_HISTORY_FOR_API;
-const MAX_MESSAGE_CONTENT_LENGTH = 4000;
+import { MAX_PROMPT as MAX_MESSAGE_CONTENT_LENGTH } from '../../../lib/limits.ts';
 
 // Normalizes client-supplied conversation history: only user/assistant turns,
 // capped at the last 20, content truncated. Empty-content turns are dropped —

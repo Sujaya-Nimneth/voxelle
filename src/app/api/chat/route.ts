@@ -1,8 +1,8 @@
-import { validateTimeZone } from '@/lib/providerHelpers';
+import { sharedQuota } from './quota';
 import { NextRequest, NextResponse } from 'next/server';
-import { sanitizeMessages } from './messageSanitizer';
+import { parseInput } from './input';
 import { createProviders } from './providers';
-import type { Message, ChatStreamEvent } from '@/types/types';
+import type { ChatStreamEvent } from '@/types/types';
 
 // ─── Configuration ───
 const AI_PROVIDER = (process.env.AI_PROVIDER || 'mock').toLowerCase();
@@ -23,95 +23,26 @@ function warnOnce(key: string, message: string) {
   console.warn(message);
 }
 
-// ─── Input Validation ───
-const ALLOWED_MIME_TYPES = new Set([
-  'image/png',
-  'image/jpeg',
-  'image/jpg',
-  'image/webp',
-  'image/gif',
-]);
-const MAX_IMAGE_BASE64_LENGTH = 7 * 1024 * 1024; // ~5MB file size
-const MAX_JSON_CONTENT_LENGTH = 8 * 1024 * 1024; // 8MB request cap before buffering JSON
+export function GET() {
+  return NextResponse.json({ vision: AI_PROVIDER === 'gemini' && Boolean(GEMINI_API_KEY) });
+}
 
 export async function POST(request: NextRequest) {
   try {
-    // 1. Rate Limiting Check
-    const clientIp =
-      request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-      request.headers.get('x-real-ip') ||
-      'anonymous-client';
-
-    if (!checkRateLimit(clientIp)) {
+    const shared = process.env.VOXELLE_PUBLIC === '1';
+    const client = process.env.TRUST_PROXY === '1' ? request.headers.get('x-real-ip') : null;
+    const status = shared
+      ? await sharedQuota(request.headers, process.env, fetch)
+      : checkRateLimit(client || 'local') ? 200 : 429;
+    if (status !== 200) {
       return NextResponse.json(
-        { error: 'Rate limit exceeded. Please wait a minute before sending more signals.' },
-        { status: 429, headers: { 'Retry-After': '60' } }
+        { error: status === 429 ? 'Request limit reached. Wait before retrying.' : 'Chat access unavailable.' },
+        { status, headers: status === 429 ? { 'Retry-After': '60' } : {} }
       );
     }
-
-    // 2. Payload Size Check & Body Parsing
-    const contentLengthHeader = request.headers.get('content-length');
-    if (contentLengthHeader !== null) {
-      const contentLength = Number(contentLengthHeader);
-      if (Number.isFinite(contentLength) && contentLength > MAX_JSON_CONTENT_LENGTH) {
-        return NextResponse.json(
-          { error: 'Request payload exceeds maximum allowed size (8MB limit)' },
-          { status: 413 }
-        );
-      }
-    }
-
-    let body;
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json({ error: 'Invalid JSON body' }, { status: 400 });
-    }
-
-    const { messages, image, timeZone: rawTimeZone } = body;
-    const timeZone = validateTimeZone(rawTimeZone);
-
-    if (!Array.isArray(messages) || messages.length === 0) {
-      return NextResponse.json(
-        { error: 'Invalid payload: messages must be a non-empty array' },
-        { status: 400 }
-      );
-    }
-
-    // Sanitize and filter messages: retain only user and assistant messages,
-    // capped at the window; an empty-content final user turn survives when an
-    // image is attached (image-only send).
-    const sanitizedMessages: Message[] = sanitizeMessages(
-      messages,
-      typeof image === 'string' && image.length > 0
-    );
-
-    if (sanitizedMessages.length === 0) {
-      return NextResponse.json(
-        { error: 'No valid user or assistant messages provided' },
-        { status: 400 }
-      );
-    }
-
-    // Validate optional image data URI
-    let validatedImage: string | undefined = undefined;
-    if (typeof image === 'string' && image.length > 0) {
-      if (image.length > MAX_IMAGE_BASE64_LENGTH) {
-        return NextResponse.json(
-          { error: 'Image payload exceeds maximum allowed size (5MB limit)' },
-          { status: 413 }
-        );
-      }
-
-      const match = image.match(/^data:([^;]+);base64,([A-Za-z0-9+/=]+)$/);
-      if (!match || !ALLOWED_MIME_TYPES.has(match[1].toLowerCase())) {
-        return NextResponse.json(
-          { error: 'Invalid image format. Allowed formats: PNG, JPEG, WebP, GIF' },
-          { status: 400 }
-        );
-      }
-      validatedImage = image;
-    }
+    const input = await parseInput(request);
+    if (input instanceof Response) return input;
+    const { sanitizedMessages, validatedImage, timeZone } = input;
 
     // 3. Dispatch to provider — every path streams NDJSON events. The request
     // signal is threaded through so a client disconnect also cancels the
@@ -152,8 +83,8 @@ export async function POST(request: NextRequest) {
       default:
         return streamNdjson(streamMock(sanitizedMessages, false, undefined, timeZone), request.signal);
     }
-  } catch (error) {
-    console.error('Chat API unexpected error:', error);
+  } catch {
+    console.error('Chat API unexpected error');
     return NextResponse.json(
       { error: 'Internal server error processing assistant request' },
       { status: 500 }
@@ -203,9 +134,9 @@ function streamNdjson(events: AsyncGenerator<ChatStreamEvent>, requestSignal?: A
         for await (const event of events) {
           controller.enqueue(encoder.encode(JSON.stringify(event) + '\n'));
         }
-      } catch (err) {
+      } catch {
         if (!requestSignal?.aborted) {
-          console.error('Chat stream crashed:', err);
+          console.error('Chat stream crashed');
         }
         try {
           controller.enqueue(

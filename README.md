@@ -155,3 +155,9 @@ npx astryx doctor --built .next
 ### Gemini migration
 
 Remove any old `GEMINI_MODEL=gemini-2.0-flash` override or set a supported model explicitly. The default is now `gemini-3.6-flash`. The server preserves signed model parts across tool calls and allows 2,048 output tokens. Test your model and quota before deploying. With a test key in the environment, run `VOXELLE_LIVE=1 node --test tests/live.test.ts` to send three synthetic requests to Google. These calls may incur provider charges.
+
+### Public deployment
+
+Set `SITE_URL` to the canonical HTTPS origin before building. For public paid access, put the application behind an authenticated proxy that removes incoming `X-Voxelle-User`, sets it to a stable opaque user ID and prevents direct origin access. Enable `VOXELLE_PUBLIC=1`, supply the two Upstash REST variables and set `VOXELLE_DAILY_REQUESTS` to a positive whole number. The shared quota reserves up to 30 requests per user per minute and limits total requests across instances over 24 hours. An unavailable quota service blocks requests. Set a hard spending cap with the model provider as well. Each request can include two model calls and token costs vary.
+
+Local mode uses a per-process bucket shared by clients. Only set `TRUST_PROXY=1` when a trusted proxy overwrites X-Real-IP. A request may contain at most 8 MiB of JSON, a 4 MiB image and 4,000 characters of new text.
