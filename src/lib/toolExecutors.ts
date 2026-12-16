@@ -1,3 +1,4 @@
+import { Temporal } from '@js-temporal/polyfill';
 import type { ToolCall } from '@/types/types';
 
 // ─── Tool execution (server-side) ───
@@ -34,30 +35,50 @@ export interface ExecuteToolOptions {
   timeZone?: string;
 }
 
-export function executeToolCall(
-  call: ToolCall,
-  options?: ExecuteToolOptions
-): ToolExecutionResult {
+export function executeToolCall(call: ToolCall, options?: ExecuteToolOptions): ToolExecutionResult {
   const now = options?.now ?? new Date();
   const timeZone = options?.timeZone;
 
+  const reject = (message: string) => ({ ok: false, simulated: false, message });
+  if (!call.arguments || typeof call.arguments !== 'object' || Array.isArray(call.arguments)) {
+    return reject('Invalid tool arguments.');
+  }
+
   switch (call.name) {
     case 'add_calendar_event': {
-      const title = str(call.arguments.title, 'Untitled event');
-      const date = str(call.arguments.date, 'today');
-      const time = str(call.arguments.time, 'next hour');
+      const title = str(call.arguments.title, '');
+      const date = str(call.arguments.date, '');
+      const time = str(call.arguments.time, '');
       const durationMinutes = num(call.arguments.duration_minutes);
-      const ics = buildIcsCalendar({ title, date, time, durationMinutes, timeZone }, now);
-      return {
-        ok: true,
-        message: `Event "${title}" ready (${date} at ${time}) — download to add it to your calendar.`,
-        ics,
-        simulated: false,
-      };
+      if (!title || !time || !date) return reject('Please specify the event title, date and time.');
+      if (
+        call.arguments.duration_minutes !== undefined &&
+        (!durationMinutes ||
+          !Number.isInteger(durationMinutes) ||
+          durationMinutes < 5 ||
+          durationMinutes > 720)
+      ) {
+        return reject('Please specify a duration between 5 and 720 whole minutes.');
+      }
+      try {
+        const { ics, start } = calendar({ title, date, time, durationMinutes, timeZone }, now);
+        return {
+          ok: true,
+          message: `Invite for "${title}" ready for ${start.toPlainDate()} at ${start.toPlainTime().toString({ smallestUnit: 'minute' })} (${start.timeZoneId}). Download and import it to add it to your calendar.`,
+          ics,
+          simulated: false,
+        };
+      } catch {
+        return reject(
+          'Please provide a valid, unambiguous future date and time, including AM or PM or a 24-hour time.'
+        );
+      }
     }
     case 'toggle_smart_home_device': {
-      const device = str(call.arguments.device_name, 'device');
-      const state = str(call.arguments.state, 'on');
+      const device = str(call.arguments.device_name, '');
+      const state = str(call.arguments.state, '');
+      if (!device || !['on', 'off'].includes(state))
+        return reject('Please specify a device and on or off.');
       const setting = str(call.arguments.setting, '');
       const detail = setting ? ` (${setting})` : '';
       // No hardware integration exists; the result says so plainly.
@@ -244,9 +265,7 @@ export function evaluateMathExpression(expr: string): number | null {
 
 export function formatCalculatedNumber(value: number): string {
   const normalized = Number(value.toFixed(10));
-  return Number.isInteger(normalized)
-    ? String(normalized)
-    : normalized.toString();
+  return Number.isInteger(normalized) ? String(normalized) : normalized.toString();
 }
 
 // ─── World Clock Lookup ───
@@ -285,7 +304,12 @@ export function resolveWorldTimes(
 ): { entries: WorldTimeEntry[]; unknown: string[] } {
   const parts = locations
     .split(/,|\band\b/i)
-    .map((p) => p.replace(/^(?:in|the)\s+/i, '').replace(/[?.,!]+$/, '').trim())
+    .map((p) =>
+      p
+        .replace(/^(?:in|the)\s+/i, '')
+        .replace(/[?.,!]+$/, '')
+        .trim()
+    )
     .filter(Boolean);
 
   const entries: WorldTimeEntry[] = [];
@@ -351,23 +375,6 @@ function escapeIcsText(value: string): string {
     .replace(/\r?\n/g, '\\n');
 }
 
-function toIcsLocalTime(date: Date): string {
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return (
-    `${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}` +
-    `T${pad(date.getHours())}${pad(date.getMinutes())}${pad(date.getSeconds())}`
-  );
-}
-
-function toIcsWallTimeFromUtcMs(utcMs: number): string {
-  const d = new Date(utcMs);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return (
-    `${d.getUTCFullYear()}${pad(d.getUTCMonth() + 1)}${pad(d.getUTCDate())}` +
-    `T${pad(d.getUTCHours())}${pad(d.getUTCMinutes())}${pad(d.getUTCSeconds())}`
-  );
-}
-
 function toIcsUtcTime(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, '0');
   return (
@@ -376,39 +383,8 @@ function toIcsUtcTime(date: Date): string {
   );
 }
 
-function getWallClockInTimeZone(date: Date, timeZone: string): Date | null {
-  try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hourCycle: 'h23',
-    }).formatToParts(date);
-
-    const get = (type: Intl.DateTimeFormatPartTypes) =>
-      Number(parts.find((p) => p.type === type)?.value ?? NaN);
-
-    const year = get('year');
-    const month = get('month');
-    const day = get('day');
-    const hour = get('hour');
-    const minute = get('minute');
-    const second = get('second');
-    if ([year, month, day, hour, minute, second].some(Number.isNaN)) return null;
-    return new Date(year, month - 1, day, hour, minute, second);
-  } catch {
-    return null;
-  }
-}
-
 // "3:00 PM", "14:30", "2pm", "9 a.m." → {hour, minute}; null when unparseable.
-export function parseTimeString(
-  value: string
-): { hour: number; minute: number } | null {
+export function parseTimeString(value: string): { hour: number; minute: number } | null {
   const match = value.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*([ap]\.?m\.?)?$/i);
   if (!match) return null;
 
@@ -420,109 +396,71 @@ export function parseTimeString(
       ? 'am'
       : undefined;
 
+  if (meridiem ? hour < 1 || hour > 12 : !match[2]) return null;
   if (meridiem === 'pm' && hour < 12) hour += 12;
   if (meridiem === 'am' && hour === 12) hour = 0;
   if (hour > 23 || minute > 59) return null;
   return { hour, minute };
 }
 
-// "today", "tomorrow", "this afternoon", "2026-09-18", "sep 18" style strings
-// → explicit date; null when unparseable.
-export function parseDateString(value: string, now: Date): Date | null {
+function resolveDay(value: string, today: Temporal.PlainDate) {
   const v = value.trim().toLowerCase();
-
-  const iso = v.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-  if (iso) {
-    const d = new Date(parseInt(iso[1], 10), parseInt(iso[2], 10) - 1, parseInt(iso[3], 10));
-    return isNaN(d.getTime()) ? null : d;
-  }
-
-  if (v.includes('tomorrow')) {
-    const d = new Date(now);
-    d.setDate(d.getDate() + 1);
-    return d;
-  }
-  // "today", "this afternoon", "tonight", "this evening"…
-  if (
-    v.includes('today') ||
-    v.includes('tonight') ||
-    v.includes('afternoon') ||
-    v.includes('evening') ||
-    v.includes('morning')
-  ) {
-    return new Date(now);
-  }
-
-  const monthNames = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-  const monthDay = v.match(/^([a-z]{3})\w*\s+(\d{1,2})$/);
-  if (monthDay) {
-    const month = monthNames.indexOf(monthDay[1]);
-    const day = parseInt(monthDay[2], 10);
-    if (month !== -1 && day >= 1 && day <= 31) {
-      let year = now.getFullYear();
-      const d = new Date(year, month, day);
-      if (d < now) d.setFullYear(++year);
-      return d;
-    }
-  }
-
-  return null;
+  if (v === 'tomorrow') return today.add({ days: 1 });
+  if (/^(today|tonight|this (morning|afternoon|evening))$/.test(v)) return today;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return Temporal.PlainDate.from(v);
+  const match = v.match(/^([a-z]+)\s+(\d{1,2})(?:,?\s+(\d{4}))?$/);
+  if (!match) throw new RangeError('Invalid date');
+  const months =
+    'january february march april may june july august september october november december'.split(
+      ' '
+    );
+  const month = months.findIndex((m) => m === match[1] || m.slice(0, 3) === match[1]) + 1;
+  const day = Number(match[2]);
+  const nextYear = month < today.month || (month === today.month && day < today.day);
+  const year = match[3] ? Number(match[3]) : today.year + Number(nextYear);
+  return Temporal.PlainDate.from({ year, month, day }, { overflow: 'reject' });
 }
 
-// Resolves the event's start moment from loosely-structured model arguments.
-// Falls back to "next round hour today" rather than failing — a usable event
-// beats a rejected one, and the description carries the original wording.
-export function resolveEventStart(
-  input: CalendarEventInput,
-  now: Date = new Date()
-): Date {
-  const day = parseDateString(input.date, now) ?? new Date(now);
-  const parsedTime = parseTimeString(input.time);
-
-  const start = new Date(day);
-  if (parsedTime) {
-    start.setHours(parsedTime.hour, parsedTime.minute, 0, 0);
-  } else {
-    // Next round hour
-    start.setHours(start.getHours() + 1, 0, 0, 0);
+export function parseDateString(value: string, now: Date) {
+  try {
+    const today = Temporal.Instant.fromEpochMilliseconds(now.getTime())
+      .toZonedDateTimeISO(Temporal.Now.timeZoneId())
+      .toPlainDate();
+    const day = resolveDay(value, today);
+    return new Date(day.year, day.month - 1, day.day);
+  } catch {
+    return null;
   }
-
-  // A time already past today (e.g. "3 PM" asked at 5 PM) rolls to tomorrow.
-  if (start.getTime() < now.getTime() - 60_000) {
-    start.setDate(start.getDate() + 1);
-  }
-  return start;
 }
 
-export function buildIcsCalendar(
-  input: CalendarEventInput,
-  now: Date = new Date()
-): string {
-  const clampedDuration =
-    typeof input.durationMinutes === 'number' && Number.isFinite(input.durationMinutes)
-      ? Math.max(5, Math.min(720, Math.round(input.durationMinutes)))
-      : DEFAULT_DURATION_MINUTES;
+function zonedStart(input: CalendarEventInput, now: Date) {
+  const zone = input.timeZone || Temporal.Now.timeZoneId();
+  const current = Temporal.Instant.fromEpochMilliseconds(now.getTime()).toZonedDateTimeISO(zone);
+  const time = parseTimeString(input.time);
+  if (!time) throw new RangeError('Invalid time');
+  const day = resolveDay(input.date, current.toPlainDate());
+  let local = day.toPlainDateTime(time);
+  if (Temporal.PlainDateTime.compare(local, current.toPlainDateTime()) < 0) {
+    if (!/^today$/i.test(input.date)) throw new RangeError('Past event');
+    local = local.add({ days: 1 });
+  }
+  return local.toZonedDateTime(zone, { disambiguation: 'reject' });
+}
 
-  const wallNow = input.timeZone ? getWallClockInTimeZone(now, input.timeZone) : null;
-  const effectiveNow = wallNow ?? now;
-  const start = resolveEventStart(input, effectiveNow);
+export function resolveEventStart(input: CalendarEventInput, now = new Date()) {
+  return new Date(zonedStart(input, now).epochMilliseconds);
+}
 
-  const startUtcWallMs = Date.UTC(
-    start.getFullYear(),
-    start.getMonth(),
-    start.getDate(),
-    start.getHours(),
-    start.getMinutes(),
-    start.getSeconds()
-  );
-  const endUtcWallMs = startUtcWallMs + clampedDuration * 60_000;
+export function buildIcsCalendar(input: CalendarEventInput, now = new Date()) {
+  return calendar(input, now).ics;
+}
 
-  const startStamp = wallNow && input.timeZone
-    ? `DTSTART;TZID=${input.timeZone}:${toIcsLocalTime(start)}`
-    : `DTSTART:${toIcsLocalTime(start)}`;
-  const endStamp = wallNow && input.timeZone
-    ? `DTEND;TZID=${input.timeZone}:${toIcsWallTimeFromUtcMs(endUtcWallMs)}`
-    : `DTEND:${toIcsWallTimeFromUtcMs(endUtcWallMs)}`;
+function calendar(input: CalendarEventInput, now: Date) {
+  const start = zonedStart(input, now);
+  const end = start.add({ minutes: input.durationMinutes ?? DEFAULT_DURATION_MINUTES });
+  // UTC instants keep elapsed duration exact even across a clock change.
+  const startStamp = 'DTSTART:' + toIcsUtcTime(new Date(start.epochMilliseconds));
+  const endStamp = 'DTEND:' + toIcsUtcTime(new Date(end.epochMilliseconds));
 
   const lines = [
     'BEGIN:VCALENDAR',
@@ -530,15 +468,15 @@ export function buildIcsCalendar(
     'PRODID:-//Voxelle//Voice Assistant//EN',
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
-    `UID:${start.getTime()}-${Math.random().toString(36).slice(2, 10)}@voxelle`,
+    `UID:${start.epochMilliseconds}-${Math.random().toString(36).slice(2, 10)}@voxelle`,
     `DTSTAMP:${toIcsUtcTime(now)}`,
     startStamp,
     endStamp,
     `SUMMARY:${escapeIcsText(input.title || 'Untitled event')}`,
-    `DESCRIPTION:${escapeIcsText(`Scheduled by Voxelle (${input.date} ${input.time})`)}`,
+    `DESCRIPTION:${escapeIcsText(`Invite drafted by Voxelle (${input.date} ${input.time})`)}`,
     'END:VEVENT',
     'END:VCALENDAR',
   ];
   // RFC 5545 requires CRLF line endings.
-  return lines.join('\r\n') + '\r\n';
+  return { start, ics: lines.join('\r\n') + '\r\n' };
 }

@@ -1,5 +1,7 @@
 'use client';
 
+import { Icon as Glyph } from '@astryxdesign/core/Icon';
+
 import { memo, useCallback, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
@@ -9,7 +11,6 @@ import {
   Clock,
   Copy,
   Lightbulb,
-  RefreshCw,
   Volume2,
 } from 'lucide-react';
 import { Banner } from '@astryxdesign/core/Banner';
@@ -47,7 +48,7 @@ const STARTER_PROMPTS = [
   {
     id: 'smarthome',
     title: 'Smart home (Simulated)',
-    description: 'Dim living room lights to 40% warm white',
+    description: 'Dim living room lights to 40%',
     prompt: 'Set the living room lights to 40%',
     Icon: Lightbulb,
   },
@@ -74,10 +75,125 @@ export interface ChatLogProps {
   onDismissToolEvent: (id: string) => void;
   onSelectPrompt: (prompt: string) => void;
   onSpeakMessage: (text: string) => void;
+  retryBlocked: boolean;
   onRetryLastMessage: () => void;
   ttsSupported: boolean;
   isDegraded?: boolean;
   composer: ReactNode;
+}
+
+const MessageRow = memo(function MessageRow({
+  msg,
+  useContentVisibility,
+  copied,
+  handleCopy,
+  handleSafeLinkClick,
+  ttsSupported,
+  onSpeakMessage,
+  retry,
+}: {
+  msg: Message;
+  useContentVisibility: boolean;
+  copied: boolean;
+  handleCopy: (message: Message) => void;
+  handleSafeLinkClick: (href: string, event: React.MouseEvent<HTMLAnchorElement>) => false;
+  ttsSupported: boolean;
+  onSpeakMessage: ChatLogProps['onSpeakMessage'];
+  retry?: ReactNode;
+}) {
+  if (msg.role === 'system') {
+    return (
+      <ChatSystemMessage
+        icon={<Glyph icon={AlertTriangle} size="sm" />}
+        className={useContentVisibility ? 'vox-cv-auto' : undefined}
+      >
+        {msg.content}
+        {retry}
+      </ChatSystemMessage>
+    );
+  }
+
+  const isUser = msg.role === 'user';
+
+  const isoTime = new Date(msg.timestamp).toISOString();
+
+  return (
+    <ChatMessage
+      sender={isUser ? 'user' : 'assistant'}
+      name={isUser ? 'You' : 'Voxelle'}
+      className={useContentVisibility ? 'vox-cv-auto' : undefined}
+      metadata={
+        <ChatMessageMetadata
+          timestamp={<Timestamp value={isoTime} format="time" />}
+          status={msg.truncated ? 'error' : undefined}
+          footer={
+            !isUser && !msg.isStreaming && msg.content.trim().length > 0 ? (
+              <HStack gap={1} align="center">
+                <IconButton
+                  label={copied ? 'Copied' : 'Copy reply'}
+                  tooltip="Copy Markdown reply"
+                  icon={copied ? <Glyph icon={Check} size="sm" /> : <Glyph icon={Copy} size="sm" />}
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleCopy(msg)}
+                />
+                {ttsSupported && !msg.truncated ? (
+                  <IconButton
+                    label="Read reply aloud"
+                    tooltip="Speak aloud"
+                    icon={<Glyph icon={Volume2} size="sm" />}
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => onSpeakMessage(msg.content)}
+                  />
+                ) : null}
+              </HStack>
+            ) : undefined
+          }
+        />
+      }
+    >
+      <ChatMessageBubble variant={isUser ? 'filled' : 'ghost'}>
+        <VStack gap={2}>
+          {msg.notice && <Text type="supporting">{msg.notice}</Text>}
+          {msg.hadImage && !msg.image && (
+            <Text type="supporting">Image omitted from history. Reattach it to retry.</Text>
+          )}
+          {msg.image ? (
+            // eslint-disable-next-line @next/next/no-img-element -- local base64 data URI preview cannot use next/image optimizer
+            <img
+              src={msg.image}
+              alt="Uploaded attachment"
+              className="max-h-56 w-auto rounded-[var(--radius-element)] border border-[var(--color-border)] object-contain"
+            />
+          ) : null}
+
+          {isUser ? (
+            <Text type="body">{msg.content}</Text>
+          ) : (
+            <Markdown isStreaming={Boolean(msg.isStreaming)} onLinkClick={handleSafeLinkClick}>
+              {msg.content}
+            </Markdown>
+          )}
+
+          {msg.truncated ? (
+            <Banner
+              status="warning"
+              title="Response interrupted"
+              description="This reply ended before finishing and was excluded from spoken playback."
+              endContent={retry}
+            />
+          ) : null}
+        </VStack>
+      </ChatMessageBubble>
+    </ChatMessage>
+  );
+});
+
+// Astryx sets aria-live after spreading props. The workspace owns the single
+// completion announcement, so suppress token and restored-history announcements.
+function silenceLog(element: HTMLDivElement | null) {
+  element?.setAttribute('aria-live', 'off');
 }
 
 function ChatLog({
@@ -87,6 +203,7 @@ function ChatLog({
   onDismissToolEvent,
   onSelectPrompt,
   onSpeakMessage,
+  retryBlocked,
   onRetryLastMessage,
   ttsSupported,
   isDegraded,
@@ -95,6 +212,15 @@ function ChatLog({
   const showToast = useToast();
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
 
+  const retry = (
+    <Button
+      label={retryBlocked ? 'Wait to retry' : 'Retry'}
+      isDisabled={retryBlocked || status === 'processing'}
+      size="sm"
+      variant="secondary"
+      onClick={onRetryLastMessage}
+    />
+  );
   const anyStreaming = messages.some((m) => m.isStreaming);
   const showThinkingSkeleton =
     status === 'processing' &&
@@ -119,7 +245,7 @@ function ChatLog({
       });
       return false;
     },
-    [showToast]
+    [showToast],
   );
 
   const handleCopy = useCallback(
@@ -142,7 +268,7 @@ function ChatLog({
         });
       }
     },
-    [showToast]
+    [showToast],
   );
 
   const emptyState = (
@@ -167,7 +293,7 @@ function ChatLog({
           >
             <VStack gap={1}>
               <HStack gap={2} align="center">
-                <Icon size={15} aria-hidden="true" />
+                <Glyph icon={Icon} size="sm" />
                 <Text type="label">{title}</Text>
               </HStack>
               <Text type="supporting" color="secondary" maxLines={2}>
@@ -185,122 +311,20 @@ function ChatLog({
   return (
     <ChatLayout composer={composer} emptyState={emptyState} density="balanced">
       {hasContent ? (
-        <ChatMessageList align="top" isStreaming={anyStreaming}>
-          {messages.map((msg, idx) => {
-            if (msg.role === 'system') {
-              return (
-                <ChatSystemMessage
-                  key={msg.id}
-                  icon={<AlertTriangle size={14} aria-hidden="true" />}
-                  className={useContentVisibility ? 'vox-cv-auto' : undefined}
-                >
-                  {msg.content}
-                </ChatSystemMessage>
-              );
-            }
-
-            const isUser = msg.role === 'user';
-            const isLast = idx === messages.length - 1;
-            const isoTime = new Date(msg.timestamp).toISOString();
-
-            return (
-              <ChatMessage
-                key={msg.id}
-                sender={isUser ? 'user' : 'assistant'}
-                name={isUser ? 'You' : 'Voxelle'}
-                className={useContentVisibility ? 'vox-cv-auto' : undefined}
-                metadata={
-                  <ChatMessageMetadata
-                    timestamp={
-                      <Timestamp value={isoTime} format="time" />
-                    }
-                    status={msg.truncated ? 'error' : undefined}
-                    footer={
-                      !isUser && !msg.isStreaming && msg.content.trim().length > 0 ? (
-                        <HStack gap={1} align="center">
-                          <IconButton
-                            label={copiedMessageId === msg.id ? 'Copied' : 'Copy reply'}
-                            tooltip="Copy Markdown reply"
-                            icon={
-                              copiedMessageId === msg.id ? (
-                                <Check size={14} aria-hidden="true" />
-                              ) : (
-                                <Copy size={14} aria-hidden="true" />
-                              )
-                            }
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => handleCopy(msg)}
-                          />
-                          {ttsSupported && !msg.truncated ? (
-                            <IconButton
-                              label="Read reply aloud"
-                              tooltip="Speak aloud"
-                              icon={<Volume2 size={14} aria-hidden="true" />}
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => onSpeakMessage(msg.content)}
-                            />
-                          ) : null}
-                          {isLast && msg.truncated ? (
-                            <Button
-                              label="Retry"
-                              icon={<RefreshCw size={13} aria-hidden="true" />}
-                              variant="secondary"
-                              size="sm"
-                              onClick={onRetryLastMessage}
-                            />
-                          ) : null}
-                        </HStack>
-                      ) : undefined
-                    }
-                  />
-                }
-              >
-                <ChatMessageBubble variant={isUser ? 'filled' : 'ghost'}>
-                  <VStack gap={2}>
-                    {msg.image ? (
-                      // eslint-disable-next-line @next/next/no-img-element -- local base64 data URI preview cannot use next/image optimizer
-                      <img
-                        src={msg.image}
-                        alt="Uploaded attachment"
-                        className="max-h-56 w-auto rounded-[var(--radius-element)] border border-[var(--color-border)] object-contain"
-                      />
-                    ) : null}
-
-                    {isUser ? (
-                      <Text type="body">{msg.content}</Text>
-                    ) : (
-                      <Markdown
-                        isStreaming={Boolean(msg.isStreaming)}
-                        onLinkClick={handleSafeLinkClick}
-                      >
-                        {msg.content}
-                      </Markdown>
-                    )}
-
-                    {msg.truncated ? (
-                      <Banner
-                        status="warning"
-                        title="Response interrupted"
-                        description="This reply ended before finishing and was excluded from spoken playback."
-                        endContent={
-                          isLast ? (
-                            <Button
-                              label="Retry"
-                              size="sm"
-                              variant="secondary"
-                              onClick={onRetryLastMessage}
-                            />
-                          ) : undefined
-                        }
-                      />
-                    ) : null}
-                  </VStack>
-                </ChatMessageBubble>
-              </ChatMessage>
-            );
-          })}
+        <ChatMessageList ref={silenceLog} align="top" isStreaming={anyStreaming}>
+          {messages.map((msg, idx) => (
+            <MessageRow
+              key={msg.id}
+              msg={msg}
+              useContentVisibility={useContentVisibility}
+              copied={copiedMessageId === msg.id}
+              handleCopy={handleCopy}
+              handleSafeLinkClick={handleSafeLinkClick}
+              ttsSupported={ttsSupported && status !== 'processing'}
+              onSpeakMessage={onSpeakMessage}
+              retry={idx === messages.length - 1 ? retry : undefined}
+            />
+          ))}
 
           {showThinkingSkeleton ? (
             <ChatMessage sender="assistant" name="Voxelle">
@@ -314,11 +338,7 @@ function ChatLog({
           ) : null}
 
           {toolEvents.length > 0 ? (
-            <ToolEventList
-              events={toolEvents}
-              onDismiss={onDismissToolEvent}
-              defaultExpanded
-            />
+            <ToolEventList events={toolEvents} onDismiss={onDismissToolEvent} defaultExpanded />
           ) : null}
         </ChatMessageList>
       ) : null}

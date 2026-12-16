@@ -1,7 +1,8 @@
 'use client';
 
+import { Icon as Glyph } from '@astryxdesign/core/Icon';
+
 import { Calculator, Calendar, Clock, Image as ImageIcon, Lightbulb, Mic, Play } from 'lucide-react';
-import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
@@ -99,13 +100,13 @@ export default function CapabilitiesDialog({
                   <VStack gap={2}>
                     <HStack justify="between" align="center">
                       <HStack gap={2} align="center">
-                        <Mic size={16} aria-hidden="true" />
+                        <Glyph icon={Mic} size="sm" />
                         <Text type="label">Browser voice</Text>
                       </HStack>
-                      <Badge variant="success" label="Local DSP" />
+                      <Text type="supporting">Local DSP</Text>
                     </HStack>
                     <Text type="supporting" color="secondary">
-                      Uses Web Speech recognition, live FFT audio meter visualization, and browser speech synthesis without sending raw mic streams to external servers.
+                      The meter runs locally. Your browser may send audio to a speech recognition service.
                     </Text>
                   </VStack>
                 </Card>
@@ -114,10 +115,10 @@ export default function CapabilitiesDialog({
                   <VStack gap={2}>
                     <HStack justify="between" align="center">
                       <HStack gap={2} align="center">
-                        <ImageIcon size={16} aria-hidden="true" />
+                        <Glyph icon={ImageIcon} size="sm" />
                         <Text type="label">Vision attachments</Text>
                       </HStack>
-                      <Badge variant="neutral" label="Up to 4 MB" />
+                      <Text type="supporting">Up to 4 MB</Text>
                     </HStack>
                     <Text type="supporting" color="secondary">
                       Drag, upload, or paste (⌘V) PNG, JPEG, WebP, or GIF images directly into the composer for visual analysis.
@@ -133,13 +134,10 @@ export default function CapabilitiesDialog({
                       <VStack gap={2}>
                         <HStack justify="between" align="center">
                           <HStack gap={2} align="center">
-                            <Icon size={16} aria-hidden="true" />
+                            <Glyph icon={Icon} size="sm" />
                             <Text type="label">{meta?.title || tool.name}</Text>
                           </HStack>
-                          <Badge
-                            variant={meta?.variant || 'neutral'}
-                            label={meta?.badge || 'Tool'}
-                          />
+                          <Text type="supporting">{meta?.badge || 'Tool'}</Text>
                         </HStack>
                         <Text type="supporting" color="secondary">
                           {tool.description}
@@ -148,7 +146,7 @@ export default function CapabilitiesDialog({
                           <HStack justify="end">
                             <Button
                               label="Try example"
-                              icon={<Play size={13} aria-hidden="true" />}
+                              icon={<Glyph icon={Play} size="sm" />}
                               variant="secondary"
                               size="sm"
                               onClick={() => {

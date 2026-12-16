@@ -1,4 +1,5 @@
 # Voxelle UI/UX Redesign QA Plan & Verification Record
+> Historical results recorded at `1334168`. See the implementation plan for the later reliability review and CI for current results.
 
 - **Baseline Commit / Target**: Voxelle (`@astryxdesign/core@0.7.13`, `@astryxdesign/cli@0.7.13`, `voxelle` custom theme).
 - **Related Docs**: `docs/ui-ux-redesign-plan.md`, `docs/accessibility-requirements.md`, `docs/ux-workspace-spec.md`.

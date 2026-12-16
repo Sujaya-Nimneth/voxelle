@@ -3,7 +3,7 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { optimizeImage } from '@/lib/imageUtils';
 import { buildHistoryForApi } from '@/lib/chatResponse';
-import { readChatStream } from '@/lib/chatStream';
+import { readChatStream, settleReply, turnOutcome } from '@/lib/chatStream';
 import { generateId } from '@/lib/ids';
 import type { AssistantStatus, Message, ToolEvent } from '@/types/types';
 
@@ -32,6 +32,7 @@ export function useChatPipeline({
   autoSpeak,
   ttsSupported,
 }: ChatPipelineDeps) {
+  const [announcement, setAnnouncement] = useState('');
   const [status, setStatus] = useState<AssistantStatus>('idle');
   const [messages, setMessages] = useState<Message[]>([]);
   const [toolEvents, setToolEvents] = useState<ToolEvent[]>([]);
@@ -41,10 +42,29 @@ export function useChatPipeline({
   const [isDegraded, setIsDegraded] = useState(false);
   const [degradedReason, setDegradedReason] = useState<string | null>(null);
 
-  const statusRef = useRef<AssistantStatus>('idle');
+  const autoSpeakRef = useRef(autoSpeak);
+  useEffect(() => {
+    autoSpeakRef.current = autoSpeak;
+  }, [autoSpeak]);
   const abortControllerRef = useRef<AbortController | null>(null);
   const isNetworkBusyRef = useRef(false);
+  const [retryBlocked, setRetryBlocked] = useState(false);
+  const retryAfter = useRef(0);
+  useEffect(() => {
+    if (!retryBlocked) return;
+    const timer = setTimeout(() => setRetryBlocked(false), retryAfter.current - Date.now());
+    return () => clearTimeout(timer);
+  }, [retryBlocked]);
+
   const requestGenerationRef = useRef(0);
+
+  useEffect(
+    () => () => {
+      requestGenerationRef.current++;
+      abortControllerRef.current?.abort();
+    },
+    []
+  );
 
   // Mirrors messages so processMessage can read the latest history without
   // depending on the messages state array (which would churn its identity on
@@ -53,11 +73,6 @@ export function useChatPipeline({
   useEffect(() => {
     messagesRef.current = messages;
   }, [messages]);
-
-  // Sync statusRef for outside-readers (listening/speaking coordination).
-  useEffect(() => {
-    statusRef.current = status;
-  }, [status]);
 
   // Handle image upload with auto-downscaling. A monotonic token guards the
   // async optimization: two rapid selections can't resolve out of order and
@@ -77,8 +92,9 @@ export function useChatPipeline({
 
   // Helper to append a system error banner (dismissed on retry, never persisted)
   const appendSystemError = useCallback((content: string) => {
+    setAnnouncement(content);
     setMessages((prev) => [
-      ...prev,
+      ...prev.filter((m) => m.role !== 'system'),
       { id: generateId(), role: 'system', content, timestamp: Date.now() },
     ]);
   }, []);
@@ -86,6 +102,7 @@ export function useChatPipeline({
   // Process message pipeline with interruptibility and cancellation
   const processMessage = useCallback(
     async (userText: string, image?: string | null, options?: { isRetry?: boolean }) => {
+      if (isNetworkBusyRef.current || Date.now() < retryAfter.current) return;
       const isRetry = options?.isRetry === true;
 
       // Abort any ongoing request before dispatching a new one
@@ -120,6 +137,12 @@ export function useChatPipeline({
       // catch path needs it to close out a partial shell on cancellation.
       let assistantMessageId: string | null = null;
 
+      let fullText = '';
+      const checkCurrent = () => {
+        controller.signal.throwIfAborted();
+        if (requestGenerationRef.current !== generation)
+          throw new DOMException('Cancelled', 'AbortError');
+      };
       let userMessage: Message;
 
       if (isRetry) {
@@ -135,9 +158,13 @@ export function useChatPipeline({
           return;
         }
         userMessage = msgs[lastUserIdx];
+        if (userMessage.hadImage && !userMessage.image) {
+          userMessage = { ...userMessage, image: image || undefined };
+          setUploadedImage(null);
+        }
         setMessages((prev) => {
           const idx = prev.map((m) => m.id).lastIndexOf(userMessage.id);
-          return idx === -1 ? prev : prev.slice(0, idx + 1);
+          return idx === -1 ? prev : [...prev.slice(0, idx), userMessage];
         });
       } else {
         userMessage = {
@@ -147,9 +174,15 @@ export function useChatPipeline({
           timestamp: Date.now(),
           image: image || undefined,
         };
-        setMessages((prev) => [...prev, userMessage]);
+        setMessages((prev) => [
+          ...prev.map((m) => (m.image ? { ...m, hadImage: true, image: undefined } : m)),
+          userMessage,
+        ]);
       }
 
+      // Transfer ownership at dispatch. A later selection belongs to the next turn.
+      if (!isRetry && image) setUploadedImage(null);
+      setAnnouncement('');
       setStatus('processing');
 
       const signalLabel = userMessage.content || 'Visual signal';
@@ -185,8 +218,12 @@ export function useChatPipeline({
           signal: controller.signal,
         });
 
+        checkCurrent();
         if (!res.ok) {
-          disarmTimeout();
+          if (res.status === 429) {
+            retryAfter.current = Date.now() + (Number(res.headers.get('Retry-After')) || 60) * 1000;
+            setRetryBlocked(true);
+          }
           const errData = await res.json().catch(() => ({}));
           throw new Error(errData.error || `HTTP ${res.status}`);
         }
@@ -210,7 +247,6 @@ export function useChatPipeline({
           },
         ]);
 
-        let fullText = '';
         let lastRenderAt = 0;
         let receivedAnyEvent = false;
         let streamErrorMessage: string | null = null;
@@ -218,6 +254,7 @@ export function useChatPipeline({
 
         const streamResult = await readChatStream(res.body, {
           onEvent: () => {
+            checkCurrent();
             receivedAnyEvent = true;
             armTimeout(); // progress resets the idle deadline
           },
@@ -226,9 +263,12 @@ export function useChatPipeline({
             if (meta.model) setActiveModel(meta.model);
             if (meta.degraded !== undefined) {
               setIsDegraded(meta.degraded);
-              setDegradedReason(meta.degraded ? meta.reason ?? null : null);
+              setDegradedReason(meta.degraded ? (meta.reason ?? null) : null);
             }
             if (meta.notice) {
+              setMessages((prev) =>
+                prev.map((m) => (m.id === shellId ? { ...m, notice: meta.notice } : m))
+              );
               addSessionEvent('Provider notice', meta.notice, 'warn');
             }
           },
@@ -267,7 +307,7 @@ export function useChatPipeline({
                 te.toolCall.id === result.toolCallId
                   ? {
                       ...te,
-                      toolCall: { ...te.toolCall, status: 'completed' as const },
+                      toolCall: { ...te.toolCall, status: result.ok ? 'completed' : 'failed' },
                       result: result.message,
                       ics: result.ics,
                       simulated: result.simulated,
@@ -277,7 +317,7 @@ export function useChatPipeline({
             );
             addSessionEvent(
               `Tool ${result.ok ? 'completed' : 'rejected'}: ${name.replace(/_/g, ' ')}`,
-              result.ok ? 'Result sent back to model' : 'Unknown tool name',
+              result.message,
               result.ok ? 'success' : 'warn'
             );
           },
@@ -294,32 +334,17 @@ export function useChatPipeline({
         // A newer request or reset took over mid-stream
         if (requestGenerationRef.current !== generation) return;
 
-        if (streamErrorMessage && !fullText) {
-          setMessages((prev) => prev.filter((m) => m.id !== assistantMessageId));
-          throw new Error(streamErrorMessage);
-        }
+        checkCurrent();
+        const outcome = turnOutcome(streamResult, fullText);
+        if (outcome === 'failed')
+          throw new Error(streamErrorMessage || 'No reply received. Please retry.');
+        const finalText = fullText;
+        const wasTruncated = outcome !== 'complete';
+        setMessages((prev) => settleReply(prev, shellId, finalText, outcome));
 
-        const finalText = fullText || "I'm not sure how to respond to that. Could you try rephrasing?";
-        // A stream that ended without `done` (or hit a provider cutoff) is
-        // truncated: keep the partial text, flag it, and never speak it as if
-        // it were a complete answer.
-        const wasTruncated =
-          !streamResult.done ||
-          streamResult.finishReason === 'MAX_TOKENS' ||
-          streamResult.finishReason === 'SAFETY';
-        setMessages((prev) =>
-          prev.map((m) =>
-            m.id === assistantMessageId
-              ? {
-                  ...m,
-                  content: finalText,
-                  isStreaming: false,
-                  truncated: wasTruncated || undefined,
-                }
-              : m
-          )
+        setAnnouncement(
+          wasTruncated ? 'Response interrupted' : 'Voxelle replied. ' + finalText.slice(0, 260)
         );
-
         // Real throughput telemetry, not decoration.
         const ttft = firstTokenAt !== null ? firstTokenAt - requestStart : null;
         addSessionEvent(
@@ -337,18 +362,13 @@ export function useChatPipeline({
           addSessionEvent('Response truncated', why, 'warn');
         }
 
-        if (userMessage.image) {
-          setUploadedImage(null);
-        }
-
         isNetworkBusyRef.current = false;
 
         // Voice playback if autoSpeak is enabled and TTS is supported
-        if (autoSpeak && ttsSupported && finalText && !wasTruncated) {
-          setStatus('speaking');
+        if (autoSpeakRef.current && ttsSupported && finalText && !wasTruncated) {
+          setStatus('idle');
           addSessionEvent('Voice response active', 'Browser speech synthesis', 'normal');
           speak(finalText, () => {
-            setStatus('idle');
             addSessionEvent('Workspace nominal', 'Awaiting input', 'normal');
           });
         } else {
@@ -358,26 +378,20 @@ export function useChatPipeline({
       } catch (err: unknown) {
         disarmTimeout();
 
+        if (requestGenerationRef.current !== generation) return;
         // Close out a partial streaming shell so a cancelled stream doesn't
         // leave a message stuck in streaming state (drop it if still empty).
         // Surviving partial text is marked truncated: it must render as
         // interrupted and never re-enter the outgoing history.
         if (assistantMessageId) {
           const shellId = assistantMessageId;
-          setMessages((prev) =>
-            prev
-              .map((m) =>
-                m.id === shellId && m.content.length > 0
-                  ? { ...m, isStreaming: false, truncated: true }
-                  : m
-              )
-              .filter((m) => m.id !== shellId || m.content.length > 0)
+          const outcome = turnOutcome(
+            { done: false },
+            fullText,
+            controller.signal.aborted && !timedOut
           );
+          setMessages((prev) => settleReply(prev, shellId, fullText, outcome));
         }
-
-        // A newer request or reset superseded this one: it owns the busy flag
-        // and status now — exit without clobbering.
-        if (requestGenerationRef.current !== generation) return;
 
         isNetworkBusyRef.current = false;
 
@@ -388,7 +402,8 @@ export function useChatPipeline({
             setStatus('idle');
             addSessionEvent('Signal timed out', 'Retry available', 'warn');
           } else {
-            console.warn('Assistant request was cancelled.');
+            if (fullText) setAnnouncement('Response interrupted');
+            else appendSystemError('Generation cancelled.');
             setStatus('idle');
           }
           return;
@@ -402,23 +417,49 @@ export function useChatPipeline({
         );
         setStatus('idle');
         addSessionEvent('Signal interrupted', 'Retry available', 'warn');
+      } finally {
+        disarmTimeout();
+        if (generation === requestGenerationRef.current) {
+          abortControllerRef.current = null;
+          setToolEvents((prev) =>
+            prev.map((event) =>
+              event.toolCall.status === 'executing'
+                ? {
+                    ...event,
+                    toolCall: { ...event.toolCall, status: 'failed' },
+                    result: 'No result received.',
+                  }
+                : event
+            )
+          );
+        }
       }
     },
-    [autoSpeak, ttsSupported, speak, stopSpeaking, addSessionEvent, appendSystemError]
+    [ttsSupported, speak, stopSpeaking, addSessionEvent, appendSystemError]
   );
 
   // Retry the last user prompt if failed — reuses the existing turn rather
   // than dispatching (and duplicating) it again.
   const retryLastMessage = useCallback(() => {
-    processMessage('', undefined, { isRetry: true });
-  }, [processMessage]);
+    const lastUser = messagesRef.current.findLast((m) => m.role === 'user');
+    if (lastUser?.hadImage && !lastUser.image && !uploadedImage) {
+      appendSystemError('Reattach the original image before retrying.');
+      return;
+    }
+    processMessage('', uploadedImage, { isRetry: true });
+  }, [processMessage, uploadedImage, appendSystemError]);
 
   const sendTextMessage = useCallback(
     (text: string): boolean => {
       const trimmed = text.trim();
       // Image-only sends are valid: the composer enables Send for an
       // attached image even without accompanying text.
-      if ((!trimmed && !uploadedImage) || isNetworkBusyRef.current) return false;
+      if (
+        Date.now() < retryAfter.current ||
+        (!trimmed && !uploadedImage) ||
+        isNetworkBusyRef.current
+      )
+        return false;
       stopSpeaking();
       processMessage(trimmed, uploadedImage);
       return true;
@@ -441,12 +482,11 @@ export function useChatPipeline({
   // appended to history.
   const speakMessage = useCallback(
     (text: string) => {
-      if (!text.trim()) return;
+      if (isNetworkBusyRef.current || !text.trim()) return;
       stopSpeaking();
-      setStatus('speaking');
+      setStatus('idle');
       addSessionEvent('Voice response active', 'Browser speech synthesis', 'normal');
       speak(text, () => {
-        setStatus('idle');
         addSessionEvent('Workspace nominal', 'Awaiting input', 'normal');
       });
     },
@@ -457,6 +497,7 @@ export function useChatPipeline({
   // superseded request's catch path must not touch state after this) and
   // clear pipeline-owned state. Speech/localStorage concerns live above.
   const resetConversation = useCallback(() => {
+    setAnnouncement('');
     requestGenerationRef.current++;
     imageOptimizeSeqRef.current++;
     if (abortControllerRef.current) {
@@ -478,9 +519,10 @@ export function useChatPipeline({
 
   return useMemo(
     () => ({
+      announcement,
+      retryBlocked,
       status,
-      setStatus,
-      statusRef,
+
       messages,
       setMessages,
       toolEvents,
@@ -500,6 +542,8 @@ export function useChatPipeline({
       isBusy,
     }),
     [
+      announcement,
+      retryBlocked,
       status,
       messages,
       toolEvents,

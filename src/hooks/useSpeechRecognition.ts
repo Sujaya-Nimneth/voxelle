@@ -62,6 +62,7 @@ interface UseSpeechRecognitionReturn {
   isListening: boolean;
   startListening: () => void;
   stopListening: () => void;
+  cancelListening: () => void;
   clearTranscript: () => void;
   clearError: () => void;
   error: string | null;
@@ -74,8 +75,7 @@ function emptySubscribe() {
 
 function getSttClientSnapshot(): boolean {
   return (
-    typeof window !== 'undefined' &&
-    !!(window.SpeechRecognition || window.webkitSpeechRecognition)
+    typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition)
   );
 }
 
@@ -131,9 +131,9 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
   }, []);
 
   const startAudioAnalyser = useCallback(async () => {
+    const generation = ++analyserGenerationRef.current;
     try {
       if (!navigator.mediaDevices?.getUserMedia) return;
-      const generation = ++analyserGenerationRef.current;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (analyserGenerationRef.current !== generation) {
         // Stopped while the permission prompt was pending — abandon this stream.
@@ -188,15 +188,36 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
 
       updateMeter();
     } catch {
-      // Audio stream error is handled gracefully without breaking STT
+      if (generation === analyserGenerationRef.current) stopAudioAnalyser();
     }
-  }, []);
+  }, [stopAudioAnalyser]);
 
-  useEffect(() => {
+  const cancelListening = useCallback(() => {
+    const current = recognitionRef.current;
+    recognitionRef.current = null;
+    current?.abort();
+    stopAudioAnalyser();
+    setIsListening(false);
+    setTranscript('');
+    setInterimTranscript('');
+    setError(null);
+  }, [stopAudioAnalyser]);
+
+  useEffect(
+    () => () => {
+      const current = recognitionRef.current;
+      recognitionRef.current = null;
+      current?.abort();
+      stopAudioAnalyser();
+    },
+    [stopAudioAnalyser]
+  );
+
+  const startListening = useCallback(() => {
+    cancelListening();
     if (typeof window === 'undefined') return;
 
-    const SpeechRecognition =
-      window.SpeechRecognition || window.webkitSpeechRecognition;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
     if (!SpeechRecognition) return;
 
@@ -207,6 +228,7 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
     recognition.maxAlternatives = 1;
 
     recognition.onresult = (event: SpeechRecognitionEvent) => {
+      if (recognitionRef.current !== recognition) return;
       let interim = '';
       let final = '';
 
@@ -235,6 +257,9 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
     };
 
     recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
+      setInterimTranscript('');
       if (event.error === 'aborted') {
         // Deliberate abort (new session or unmount): still release the mic
         // stream and meter loop; just don't surface it as a user-facing error.
@@ -257,7 +282,9 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
           setError('No microphone found. Please connect a microphone and try again.');
           break;
         case 'network':
-          setError('Network error occurred during speech recognition. Please check your connection.');
+          setError(
+            'Network error occurred during speech recognition. Please check your connection.'
+          );
           break;
         default:
           setError(`Speech recognition notice: ${event.error}`);
@@ -267,20 +294,14 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
     };
 
     recognition.onend = () => {
+      if (recognitionRef.current !== recognition) return;
+      recognitionRef.current = null;
+      setInterimTranscript('');
       stopAudioAnalyser();
       setIsListening(false);
     };
 
     recognitionRef.current = recognition;
-
-    return () => {
-      recognition.abort();
-      stopAudioAnalyser();
-    };
-  }, [stopAudioAnalyser]);
-
-  const startListening = useCallback(() => {
-    if (!recognitionRef.current || !isSupported) return;
 
     setError(null);
     setTranscript('');
@@ -294,7 +315,7 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
     } catch (err) {
       console.warn('Speech recognition already active or unavailable:', err);
     }
-  }, [isSupported, startAudioAnalyser]);
+  }, [cancelListening, startAudioAnalyser, stopAudioAnalyser]);
 
   const stopListening = useCallback(() => {
     if (!recognitionRef.current) return;
@@ -323,6 +344,7 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
     isListening,
     startListening,
     stopListening,
+    cancelListening,
     clearTranscript,
     clearError,
     error,

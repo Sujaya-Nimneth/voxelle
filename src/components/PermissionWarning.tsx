@@ -1,5 +1,7 @@
 'use client';
 
+import { Icon as Glyph } from '@astryxdesign/core/Icon';
+
 import { useState } from 'react';
 import { MicOff, Keyboard } from 'lucide-react';
 import { Banner } from '@astryxdesign/core/Banner';
@@ -29,7 +31,7 @@ export default function PermissionWarning({
       <Banner
         status="warning"
         container="section"
-        icon={<MicOff size={18} aria-hidden="true" />}
+        icon={<Glyph icon={MicOff} size="md" />}
         title="Microphone unavailable"
         description={`${sttError} You can continue typing or paste an image below.`}
         isDismissable
@@ -53,7 +55,7 @@ export default function PermissionWarning({
       <Banner
         status="info"
         container="section"
-        icon={<Keyboard size={18} aria-hidden="true" />}
+        icon={<Glyph icon={Keyboard} size="md" />}
         title="Typed input active"
         description="Speech recognition is not supported in this browser. Type your request or attach an image below."
         isDismissable

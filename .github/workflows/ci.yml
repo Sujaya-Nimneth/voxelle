@@ -37,3 +37,12 @@ jobs:
 
       - name: Astryx Doctor
         run: npx astryx doctor --built .next
+
+      - name: Inspect Astryx source usage
+        run: npx astryx doctor --built .
+
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Browser smoke tests
+        run: npm run test:browser

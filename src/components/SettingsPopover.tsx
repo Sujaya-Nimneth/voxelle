@@ -1,5 +1,7 @@
 'use client';
 
+import { Icon as Glyph } from '@astryxdesign/core/Icon';
+
 import { Monitor, Moon, SlidersHorizontal, Sun } from 'lucide-react';
 import { Divider } from '@astryxdesign/core/Divider';
 import { Heading } from '@astryxdesign/core/Heading';
@@ -129,7 +131,7 @@ export default function SettingsPopover({
       <IconButton
         label="Voice and display settings"
         tooltip="Settings (⌘,)"
-        icon={<SlidersHorizontal size={18} aria-hidden="true" />}
+        icon={<Glyph icon={SlidersHorizontal} size="md" />}
         variant="ghost"
         size="sm"
       />

@@ -1,7 +1,10 @@
 'use client';
 
+import { Icon as Glyph } from '@astryxdesign/core/Icon';
+
 import { Circle, Loader2, Mic, Volume2 } from 'lucide-react';
-import { Badge, type BadgeVariant } from '@astryxdesign/core/Badge';
+import { Text } from '@astryxdesign/core/Text';
+import { HStack } from '@astryxdesign/core/Stack';
 import type { AssistantStatus } from '@/types/types';
 
 interface StatusBadgeProps {
@@ -11,11 +14,11 @@ interface StatusBadgeProps {
 
 const STATUS_META: Record<
   AssistantStatus,
-  { label: string; variant: BadgeVariant; Icon: typeof Circle; spin?: boolean }
+  { label: string; variant: 'primary' | 'info' | 'warning' | 'blue'; Icon: typeof Circle }
 > = {
-  idle: { label: 'Ready', variant: 'neutral', Icon: Circle },
+  idle: { label: 'Ready', variant: 'primary', Icon: Circle },
   listening: { label: 'Listening', variant: 'info', Icon: Mic },
-  processing: { label: 'Thinking', variant: 'warning', Icon: Loader2, spin: true },
+  processing: { label: 'Thinking', variant: 'warning', Icon: Loader2 },
   speaking: { label: 'Speaking', variant: 'blue', Icon: Volume2 },
 };
 
@@ -27,17 +30,13 @@ export default function StatusBadge({ status, isDegraded }: StatusBadgeProps) {
   const { Icon } = meta;
 
   return (
-    <Badge
-      variant={isDegraded && status === 'idle' ? 'warning' : meta.variant}
-      label={isDegraded && status === 'idle' ? 'Demo mode' : meta.label}
-      icon={
-        <Icon
-          size={12}
-          strokeWidth={2}
-          aria-hidden="true"
-          className={meta.spin ? 'animate-spin' : undefined}
-        />
-      }
-    />
+    <HStack gap={1} align="center">
+      <Glyph
+        icon={Icon}
+        size="sm"
+        color={isDegraded && status === 'idle' ? 'warning' : meta.variant}
+      />
+      <Text type="label">{isDegraded && status === 'idle' ? 'Demo mode' : meta.label}</Text>
+    </HStack>
   );
 }

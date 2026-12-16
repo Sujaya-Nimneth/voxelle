@@ -1,7 +1,9 @@
 'use client';
 
+import { Icon as Glyph } from '@astryxdesign/core/Icon';
+
 import { useState } from 'react';
-import { Calendar, Download, X } from 'lucide-react';
+import { Download, X } from 'lucide-react';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { ChatToolCalls, type ChatToolCallItem } from '@astryxdesign/core/Chat';
@@ -10,10 +12,11 @@ import { Text } from '@astryxdesign/core/Text';
 import type { ToolCallArgs, ToolEvent } from '@/types/types';
 
 export function downloadIcsFile(icsContent: string, title?: string) {
-  const slug = (title || 'voxelle-event')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/(^-|-$)/g, '') || 'voxelle-event';
+  const slug =
+    (title || 'voxelle-event')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/(^-|-$)/g, '') || 'voxelle-event';
   const blob = new Blob([icsContent], { type: 'text/calendar;charset=utf-8' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -40,10 +43,12 @@ function summarizeArgs(name: string, args: ToolCallArgs): string | undefined {
   if (name === 'get_world_time' && args.locations) {
     return String(args.locations);
   }
-  return Object.entries(args)
-    .filter(([, v]) => v !== undefined && v !== '')
-    .map(([k, v]) => `${k}: ${v}`)
-    .join(', ') || undefined;
+  return (
+    Object.entries(args)
+      .filter(([, v]) => v !== undefined && v !== '')
+      .map(([k, v]) => `${k}: ${v}`)
+      .join(', ') || undefined
+  );
 }
 
 const TOOL_LABELS: Record<string, string> = {
@@ -79,8 +84,15 @@ export default function ToolEventList({
 
   const calls: ChatToolCallItem[] = events.map((ev) => ({
     key: ev.id,
-    name: TOOL_LABELS[ev.toolCall.name] || ev.toolCall.name,
-    status: ev.toolCall.status === 'executing' ? 'running' : 'complete',
+    name: Object.hasOwn(TOOL_LABELS, ev.toolCall.name)
+      ? TOOL_LABELS[ev.toolCall.name]
+      : ev.toolCall.name,
+    status:
+      ev.toolCall.status === 'executing'
+        ? 'running'
+        : ev.toolCall.status === 'failed'
+          ? 'error'
+          : 'complete',
     target: summarizeArgs(ev.toolCall.name, ev.toolCall.arguments),
     node: ev.simulated ? 'Simulated' : undefined,
     resultDetail: (
@@ -90,39 +102,14 @@ export default function ToolEventList({
             {ev.result}
           </Text>
         ) : null}
-        {ev.simulated ? (
-          <Banner
-            status="warning"
-            title="Simulated — no device connected"
-            description="Smart-home state changes are simulated locally for demonstration."
+        {onDismiss ? (
+          <Button
+            label="Dismiss"
+            icon={<Glyph icon={X} size="sm" />}
+            variant="ghost"
+            size="sm"
+            onClick={() => onDismiss(ev.id)}
           />
-        ) : null}
-        {ev.ics || onDismiss ? (
-          <HStack gap={2} wrap="wrap">
-            {ev.ics ? (
-              <Button
-                label="Download .ics"
-                icon={<Download size={14} aria-hidden="true" />}
-                variant="primary"
-                size="sm"
-                onClick={() =>
-                  downloadIcsFile(
-                    ev.ics!,
-                    ev.toolCall.arguments.title ? String(ev.toolCall.arguments.title) : undefined
-                  )
-                }
-              />
-            ) : null}
-            {onDismiss ? (
-              <Button
-                label="Dismiss"
-                icon={<X size={14} aria-hidden="true" />}
-                variant="ghost"
-                size="sm"
-                onClick={() => onDismiss(ev.id)}
-              />
-            ) : null}
-          </HStack>
         ) : null}
       </VStack>
     ),
@@ -137,20 +124,20 @@ export default function ToolEventList({
         onExpandedChange={setIsExpanded}
       />
       {/* Keep .ics download and simulated device disclosure actionable even when collapsed */}
-      {!isExpanded && hasSimulated ? (
+      {hasSimulated ? (
         <Banner
           status="warning"
           title="Simulated — no device connected"
           description="Smart-home actions simulate local state changes only."
         />
       ) : null}
-      {!isExpanded && icsEvents.length > 0 ? (
+      {icsEvents.length > 0 ? (
         <HStack gap={2} wrap="wrap">
           {icsEvents.map((ev) => (
             <Button
               key={`ics-${ev.id}`}
               label={`Download ${ev.toolCall.arguments.title || 'event'}.ics`}
-              icon={<Calendar size={14} aria-hidden="true" />}
+              icon={<Glyph icon={Download} size="sm" />}
               variant="secondary"
               size="sm"
               onClick={() =>

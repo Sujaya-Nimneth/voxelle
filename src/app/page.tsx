@@ -1,13 +1,8 @@
 'use client';
 
-import {
-  Suspense,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { Icon as Glyph } from '@astryxdesign/core/Icon';
+
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Activity, Search } from 'lucide-react';
@@ -31,15 +26,11 @@ import StatusBadge from '@/components/StatusBadge';
 import BrandMark, { SignalStrip } from '@/components/design/BrandMark';
 import type { AssistantStatus } from '@/types/types';
 
-const WorkspaceCommandPalette = dynamic(
-  () => import('@/components/WorkspaceCommandPalette'),
-  { ssr: false }
-);
+const WorkspaceCommandPalette = dynamic(() => import('@/components/WorkspaceCommandPalette'), {
+  ssr: false,
+});
 
-const CapabilitiesDialog = dynamic(
-  () => import('@/components/CapabilitiesDialog'),
-  { ssr: false }
-);
+const CapabilitiesDialog = dynamic(() => import('@/components/CapabilitiesDialog'), { ssr: false });
 
 const STATUS_ANNOUNCEMENTS: Record<AssistantStatus, string> = {
   idle: 'Ready',
@@ -50,6 +41,8 @@ const STATUS_ANNOUNCEMENTS: Record<AssistantStatus, string> = {
 
 function VoxelleWorkspace() {
   const {
+    cancelListening,
+    storageWarning,
     status,
     messages,
     toolEvents,
@@ -69,6 +62,8 @@ function VoxelleWorkspace() {
     toggleListening,
     sendTextMessage,
     stopGenerating,
+    announcement,
+    retryBlocked,
     retryLastMessage,
     dismissToolEvent,
     stopSpeaking,
@@ -193,28 +188,14 @@ function VoxelleWorkspace() {
 
   // Comprehensive accessibility announcements: status transitions & completed replies
   const prevStatusRef = useRef<AssistantStatus>(status);
-  const lastAnnouncedMsgRef = useRef<string | null>(null);
+
   useEffect(() => {
     const prev = prevStatusRef.current;
     if (prev !== status) {
       prevStatusRef.current = status;
-      setLiveAnnouncement(STATUS_ANNOUNCEMENTS[status]);
+      setLiveAnnouncement(status === 'idle' && announcement ? '' : STATUS_ANNOUNCEMENTS[status]);
     }
-  }, [status]);
-
-  useEffect(() => {
-    for (let i = messages.length - 1; i >= 0; i -= 1) {
-      const m = messages[i];
-      if (m.role === 'assistant' && !m.isStreaming && m.content.trim().length > 0) {
-        if (lastAnnouncedMsgRef.current !== m.id) {
-          lastAnnouncedMsgRef.current = m.id;
-          const preview = m.content.slice(0, 260);
-          setLiveAnnouncement(`Voxelle replied: ${preview}`);
-        }
-        break;
-      }
-    }
-  }, [messages]);
+  }, [status, announcement]);
 
   // Global keyboard shortcuts (⌘K CommandPalette, ⌘I Activity, ⌘, Settings, Esc mute speech)
   useEffect(() => {
@@ -244,7 +225,9 @@ function VoxelleWorkspace() {
         !settingsOpen &&
         !activityOpen
       ) {
-        if (status === 'processing') {
+        if (status === 'listening') {
+          cancelListening();
+        } else if (status === 'processing') {
           e.preventDefault();
           stopGenerating();
           setLiveAnnouncement('Generation stopped');
@@ -259,6 +242,7 @@ function VoxelleWorkspace() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
     activityOpen,
+    cancelListening,
     capabilitiesOpen,
     commandPaletteOpen,
     handleToggleActivity,
@@ -295,6 +279,7 @@ function VoxelleWorkspace() {
   const composerElement = useMemo(
     () => (
       <Composer
+        key={activeConversationId}
         status={status}
         isListening={isListening}
         sttSupported={sttSupported}
@@ -311,6 +296,7 @@ function VoxelleWorkspace() {
       />
     ),
     [
+      activeConversationId,
       status,
       isListening,
       sttSupported,
@@ -333,6 +319,9 @@ function VoxelleWorkspace() {
         <Text as="span" role="status" aria-live="polite" aria-atomic="true">
           {liveAnnouncement}
         </Text>
+        <Text as="span" role="status" aria-live="polite" aria-atomic="true">
+          {announcement}
+        </Text>
       </VisuallyHidden>
 
       <AppShell
@@ -340,12 +329,19 @@ function VoxelleWorkspace() {
         height="fill"
         contentPadding={0}
         banner={
-          <PermissionWarning
-            sttError={sttError}
-            sttSupported={sttSupported}
-            onDismissError={clearSttError}
-            onFocusComposer={handleFocusComposer}
-          />
+          <>
+            {storageWarning && (
+              <Text role="alert">
+                Some history could not be loaded or saved. Copy important messages before leaving.
+              </Text>
+            )}
+            <PermissionWarning
+              sttError={sttError}
+              sttSupported={sttSupported}
+              onDismissError={clearSttError}
+              onFocusComposer={handleFocusComposer}
+            />
+          </>
         }
         topNav={
           <TopNav
@@ -368,7 +364,7 @@ function VoxelleWorkspace() {
                 <IconButton
                   label="Search threads and commands (⌘K)"
                   tooltip="Search & commands (⌘K)"
-                  icon={<Search size={18} aria-hidden="true" />}
+                  icon={<Glyph icon={Search} size="md" />}
                   variant="ghost"
                   size="sm"
                   onClick={handleOpenCommandPalette}
@@ -385,11 +381,9 @@ function VoxelleWorkspace() {
                 />
                 <Button
                   label="Activity"
-                  icon={<Activity size={16} aria-hidden="true" />}
+                  icon={<Glyph icon={Activity} size="sm" />}
                   endContent={
-                    badgeCount > 0 ? (
-                      <Badge variant="info" label={badgeCount} />
-                    ) : undefined
+                    badgeCount > 0 ? <Badge variant="info" label={badgeCount} /> : undefined
                   }
                   variant={activityOpen ? 'secondary' : 'ghost'}
                   size="sm"
@@ -423,6 +417,7 @@ function VoxelleWorkspace() {
           onDismissToolEvent={dismissToolEvent}
           onSelectPrompt={sendTextMessage}
           onSpeakMessage={speakMessage}
+          retryBlocked={retryBlocked}
           onRetryLastMessage={retryLastMessage}
           ttsSupported={ttsSupported}
           isDegraded={isDegraded}

@@ -5,6 +5,8 @@ export interface Message {
   role: 'user' | 'assistant' | 'system';
   content: string;
   timestamp: number;
+  notice?: string;
+  hadImage?: boolean;
   image?: string; // base64 data URI
   isStreaming?: boolean; // true while reply deltas are still arriving
   truncated?: boolean; // reply cut off (stream error/abort) — excluded from API history
@@ -20,7 +22,7 @@ export interface ToolCall {
   arguments: ToolCallArgs;
   // Tool calls arrive already executing on the server; 'pending' was never
   // observable by the client, so it doesn't exist in the protocol.
-  status: 'executing' | 'completed';
+  status: 'executing' | 'completed' | 'failed';
 }
 
 export interface ToolEvent {

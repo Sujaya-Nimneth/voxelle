@@ -1,4 +1,4 @@
-import type { ChatStreamEvent, ToolCall } from '@/types/types';
+import type { ChatStreamEvent, Message, ToolCall } from '@/types/types';
 
 export type StreamMetaEvent = Extract<ChatStreamEvent, { type: 'meta' }>;
 
@@ -89,7 +89,7 @@ export async function readChatStream(
           // A parseable-but-malformed line may carry no message; never
           // propagate undefined into caller checks.
           handlers.onError?.(event.message || 'The assistant stream reported an error.');
-          break;
+          return { done: false };
         case 'done':
           result = { done: true, finishReason: event.finishReason };
           handlers.onDone?.();
@@ -123,4 +123,27 @@ export async function readChatStream(
     reader.releaseLock();
   }
   return result;
+}
+
+export function turnOutcome(result: ChatStreamResult, text: string, cancelled = false) {
+  if (cancelled) return 'cancelled';
+  if (!text.trim()) return 'failed';
+  if (!result.done || (result.finishReason && result.finishReason !== 'STOP')) return 'interrupted';
+  return 'complete';
+}
+
+// All terminal paths settle the same placeholder, including deltas still
+// waiting for the render throttle. No empty assistant rows survive.
+export function settleReply(
+  messages: Message[],
+  id: string,
+  text: string,
+  outcome: ReturnType<typeof turnOutcome>
+) {
+  if (!text.trim()) return messages.filter((m) => m.id !== id);
+  return messages.map((m) =>
+    m.id === id
+      ? { ...m, content: text, isStreaming: false, truncated: outcome !== 'complete' || undefined }
+      : m
+  );
 }

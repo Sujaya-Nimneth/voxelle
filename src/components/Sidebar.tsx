@@ -1,5 +1,7 @@
 'use client';
 
+import { Icon as Glyph } from '@astryxdesign/core/Icon';
+
 import { memo, useState } from 'react';
 import {
   MessageSquare,
@@ -10,7 +12,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import { AlertDialog } from '@astryxdesign/core/AlertDialog';
-import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Divider } from '@astryxdesign/core/Divider';
 import { IconButton } from '@astryxdesign/core/IconButton';
@@ -69,9 +70,9 @@ function Sidebar({
             subheading={isDegraded ? 'Demo fallback' : activeProvider || 'Voice workspace'}
             headerEndContent={
               isDegraded ? (
-                <Badge variant="warning" label="Demo" />
+                <Text type="supporting">Demo</Text>
               ) : (
-                <Badge variant="neutral" label="Beta" />
+                <Text type="supporting">Beta</Text>
               )
             }
           />
@@ -80,14 +81,14 @@ function Sidebar({
           <VStack gap={2}>
             <Button
               label="New conversation"
-              icon={<SquarePen size={16} aria-hidden="true" />}
+              icon={<Glyph icon={SquarePen} size="sm" />}
               variant="secondary"
               width="full"
               onClick={onNewConversation}
             />
             <Button
               label="Search & commands"
-              icon={<Search size={16} aria-hidden="true" />}
+              icon={<Glyph icon={Search} size="sm" />}
               endContent={<Text type="code" color="secondary">⌘K</Text>}
               variant="ghost"
               width="full"
@@ -103,7 +104,7 @@ function Sidebar({
                 ? degradedReason
                 : activeModel
                   ? `Model: ${activeModel}`
-                  : 'Microphone audio stays in your browser; messages go to the assistant API.'}
+                  : 'The meter runs locally. Your browser may send audio to a speech recognition service.'}
             </Text>
           </VStack>
         }
@@ -112,7 +113,7 @@ function Sidebar({
             <IconButton
               label="Capabilities"
               tooltip="Capabilities & tools"
-              icon={<Sparkles size={16} aria-hidden="true" />}
+              icon={<Glyph icon={Sparkles} size="sm" />}
               variant="ghost"
               size="sm"
               onClick={onOpenCapabilities}
@@ -120,7 +121,7 @@ function Sidebar({
             <IconButton
               label="Voice and display settings"
               tooltip="Settings (⌘,)"
-              icon={<SlidersHorizontal size={16} aria-hidden="true" />}
+              icon={<Glyph icon={SlidersHorizontal} size="sm" />}
               variant="ghost"
               size="sm"
               onClick={onOpenSettings}
