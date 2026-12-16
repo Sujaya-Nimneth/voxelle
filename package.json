@@ -8,6 +8,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "check:deadcode": "knip",
     "test": "node --test tests/**/*.test.ts tests/**/*.test.mjs",
     "test:browser": "playwright test"
   },
@@ -30,6 +32,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "^16.4.6",
+    "knip": "^6.56.2",
     "linkedom": "^0.18.15",
     "tailwindcss": "^4",
     "typescript": "^5"
