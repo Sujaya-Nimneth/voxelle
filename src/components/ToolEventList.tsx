@@ -3,7 +3,7 @@
 import { Icon as Glyph } from '@astryxdesign/core/Icon';
 
 import { useState } from 'react';
-import { Calendar, Download, X } from 'lucide-react';
+import { Download, X } from 'lucide-react';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { ChatToolCalls, type ChatToolCallItem } from '@astryxdesign/core/Chat';
@@ -92,29 +92,6 @@ export default function ToolEventList({
             {ev.result}
           </Text>
         ) : null}
-        {ev.simulated ? (
-          <Banner
-            status="warning"
-            title="Simulated — no device connected"
-            description="Smart-home state changes are simulated locally for demonstration."
-          />
-        ) : null}
-        {ev.ics || onDismiss ? (
-          <HStack gap={2} wrap="wrap">
-            {ev.ics ? (
-              <Button
-                label="Download .ics"
-                icon={<Glyph icon={Download} size="sm" />}
-                variant="primary"
-                size="sm"
-                onClick={() =>
-                  downloadIcsFile(
-                    ev.ics!,
-                    ev.toolCall.arguments.title ? String(ev.toolCall.arguments.title) : undefined
-                  )
-                }
-              />
-            ) : null}
             {onDismiss ? (
               <Button
                 label="Dismiss"
@@ -124,8 +101,6 @@ export default function ToolEventList({
                 onClick={() => onDismiss(ev.id)}
               />
             ) : null}
-          </HStack>
-        ) : null}
       </VStack>
     ),
   }));
@@ -139,20 +114,20 @@ export default function ToolEventList({
         onExpandedChange={setIsExpanded}
       />
       {/* Keep .ics download and simulated device disclosure actionable even when collapsed */}
-      {!isExpanded && hasSimulated ? (
+      {hasSimulated ? (
         <Banner
           status="warning"
           title="Simulated — no device connected"
           description="Smart-home actions simulate local state changes only."
         />
       ) : null}
-      {!isExpanded && icsEvents.length > 0 ? (
+      {icsEvents.length > 0 ? (
         <HStack gap={2} wrap="wrap">
           {icsEvents.map((ev) => (
             <Button
               key={`ics-${ev.id}`}
               label={`Download ${ev.toolCall.arguments.title || 'event'}.ics`}
-              icon={<Glyph icon={Calendar} size="sm" />}
+              icon={<Glyph icon={Download} size="sm" />}
               variant="secondary"
               size="sm"
               onClick={() =>

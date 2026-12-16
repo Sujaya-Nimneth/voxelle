@@ -29,7 +29,8 @@ import type { AssistantStatus } from '@/types/types';
 import ImageDropzone, { validateAndReadImageFile } from './ImageDropzone';
 
 function hasOpenDialogOverlay(): boolean {
-  return Boolean(document.querySelector('[role="dialog"], [aria-modal="true"]'));
+  return Array.from(document.querySelectorAll('dialog[open], [role="dialog"], [aria-modal="true"]'))
+    .some(element => element.getClientRects().length > 0);
 }
 
 export interface ComposerProps {
