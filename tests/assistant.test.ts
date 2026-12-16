@@ -4,8 +4,6 @@ import {
   getMockResponse,
   toolDefinitions,
   toGeminiToolDeclarations,
-  formatToolResult,
-  formatToolNarrative,
 } from '../src/lib/tools.ts';
 
 describe('Voxelle Assistant Tools & Mock Engine', () => {
@@ -47,21 +45,21 @@ describe('Voxelle Assistant Tools & Mock Engine', () => {
 
   test('getMockResponse triggers calendar tool call on scheduling keywords', () => {
     const res = getMockResponse('Please schedule a sync meeting tomorrow at 3 PM');
-    assert.ok(res.response);
+    assert.equal(res.response, '');
     assert.ok(res.toolCalls && res.toolCalls.length > 0);
     assert.strictEqual(res.toolCalls[0].name, 'add_calendar_event');
   });
 
   test('getMockResponse triggers smart home tool call on lights keyword', () => {
     const res = getMockResponse('Turn on the living room lights');
-    assert.ok(res.response);
+    assert.equal(res.response, '');
     assert.ok(res.toolCalls && res.toolCalls.length > 0);
     assert.strictEqual(res.toolCalls[0].name, 'toggle_smart_home_device');
   });
 
   test('getMockResponse is case-insensitive', () => {
     const res = getMockResponse('PLEASE PLAN MY AFTERNOON');
-    assert.ok(res.response);
+    assert.equal(res.response, '');
     assert.ok(res.toolCalls && res.toolCalls.length > 0);
     assert.strictEqual(res.toolCalls[0].name, 'add_calendar_event');
   });
@@ -72,62 +70,14 @@ describe('Voxelle Assistant Tools & Mock Engine', () => {
     assert.strictEqual(res.toolCalls, undefined);
   });
 
-  test('formatToolResult formats readable action string for calendar', () => {
-    const result = formatToolResult({
-      id: 'test_1',
-      name: 'add_calendar_event',
-      arguments: {
-        title: 'Project Standup',
-        time: '10:00 AM',
-        date: 'Today',
-      },
-      status: 'completed',
-    });
-    assert.strictEqual(result, 'Scheduled "Project Standup" for Today at 10:00 AM.');
-  });
-
-  test('formatToolResult formats readable action string for smart home', () => {
-    const result = formatToolResult({
-      id: 'test_2',
-      name: 'toggle_smart_home_device',
-      arguments: {
-        device_name: 'Studio Desk Lamp',
-        state: 'on',
-      },
-      status: 'completed',
-    });
-    assert.strictEqual(result, 'Studio Desk Lamp has been set to on.');
-  });
-
-  test('formatToolResult handles unknown tool gracefully', () => {
-    const result = formatToolResult({
-      id: 'test_3',
-      name: 'custom_workspace_action',
-      arguments: {},
-      status: 'completed',
-    });
-    assert.strictEqual(result, 'Executed custom_workspace_action');
-  });
-
-  test('formatToolResult never renders undefined for missing args', () => {
-    const result = formatToolResult({
-      id: 'test_4',
-      name: 'add_calendar_event',
-      arguments: {},
-      status: 'completed',
-    });
-    assert.ok(!result.includes('undefined'));
-  });
-
-  test('formatToolNarrative speaks in assistant voice without undefined args', () => {
-    const narrative = formatToolNarrative({
-      id: 'test_5',
-      name: 'toggle_smart_home_device',
-      arguments: { state: 'off' },
-      status: 'executing',
-    });
-    assert.ok(narrative.startsWith("I've turned"));
-    assert.ok(!narrative.includes('undefined'));
+  test('bounded intents keep unrelated chat out of device controls', () => {
+    assert.equal(getMockResponse('Explain React hooks').toolCalls, undefined);
+    assert.deepEqual(getMockResponse('Turn off the fan').toolCalls?.[0].arguments,
+      {device_name: 'Workspace Fan', state: 'off'});
+    const invite = getMockResponse('Schedule a demo this afternoon at 4 PM').toolCalls?.[0];
+    assert.equal(invite?.arguments.time, '4 PM');
+    assert.equal(invite?.arguments.title, 'Demo');
+    assert.equal(getMockResponse('Schedule a demo on February 30, 2027 at 3 PM').toolCalls?.[0].arguments.date, 'February 30, 2027');
   });
 
   test('all 4 ChatLog starter prompts resolve to real tool calls in Demo Mode', () => {

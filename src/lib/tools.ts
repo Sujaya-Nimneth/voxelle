@@ -22,7 +22,7 @@ export const toolDefinitions: ToolDefinition[] = [
   {
     name: 'add_calendar_event',
     description:
-      'Adds a new event to the user\'s calendar. Use this when the user asks to schedule, book, or add a meeting, appointment, reminder, or any calendar event.',
+      'Creates an invite for download and manual import. Never claim the calendar was updated. Use this when the user asks to schedule, book, or add a meeting, appointment, reminder, or any calendar event.',
     parameters: {
       type: 'object',
       properties: {
@@ -49,7 +49,7 @@ export const toolDefinitions: ToolDefinition[] = [
   {
     name: 'toggle_smart_home_device',
     description:
-      'Turns a smart home device on or off or adjusts its setting. Use this when the user asks to control, turn on, turn off, dim, enable, or disable a home device like lights, thermostat, fan, TV, etc.',
+      'Simulates turning a smart home device on or off or adjusts its setting. Use this when the user asks to control, turn on, turn off, dim, enable, or disable a home device like lights, thermostat, fan, TV, etc.',
     parameters: {
       type: 'object',
       properties: {
@@ -120,179 +120,14 @@ export function toGeminiToolDeclarations(defs: ToolDefinition[] = toolDefinition
   }));
 }
 
-// ─── Tool Result Formatting (single source for server + client) ───
-
-// Model-produced arguments aren't schema-validated, so coerce defensively:
-// an undefined must never render as 'Scheduled "undefined"'.
-function arg(value: string | number | boolean | undefined, fallback: string): string {
-  return value === undefined || value === null || value === '' ? fallback : String(value);
-}
-
-// Result string shown on tool telemetry cards.
-export function formatToolResult(toolCall: ToolCall): string {
-  switch (toolCall.name) {
-    case 'add_calendar_event': {
-      const { title, time, date } = toolCall.arguments;
-      return `Scheduled "${arg(title, 'untitled event')}" for ${arg(date, 'unspecified date')} at ${arg(time, 'unspecified time')}.`;
-    }
-    case 'toggle_smart_home_device': {
-      const { device_name, state, setting } = toolCall.arguments;
-      const suffix = setting !== undefined && setting !== '' ? ` (${setting})` : '';
-      return `${arg(device_name, 'Device')} has been set to ${arg(state, 'the requested state')}${suffix}.`;
-    }
-    case 'calculate_expression': {
-      const { expression } = toolCall.arguments;
-      return `Calculated ${arg(expression, 'expression')}.`;
-    }
-    case 'get_world_time': {
-      const { locations } = toolCall.arguments;
-      return `Checked current time for ${arg(locations, 'requested locations')}.`;
-    }
-    default:
-      return `Executed ${toolCall.name}`;
-  }
-}
-
-// Assistant-voice narrative used when a provider emits a tool call with no
-// accompanying text.
-export function formatToolNarrative(toolCall: ToolCall): string {
-  if (toolCall.name === 'add_calendar_event') {
-    return `I've scheduled "${arg(toolCall.arguments.title, 'an event')}" for ${arg(toolCall.arguments.date, 'an unspecified date')} at ${arg(toolCall.arguments.time, 'an unspecified time')}.`;
-  }
-  if (toolCall.name === 'toggle_smart_home_device') {
-    const setting = toolCall.arguments.setting;
-    const suffix = setting !== undefined && setting !== '' ? ` (${setting})` : '';
-    return `I've turned ${arg(toolCall.arguments.state, 'on')} the ${arg(toolCall.arguments.device_name, 'device')}${suffix}.`;
-  }
-  if (toolCall.name === 'calculate_expression') {
-    return `I've calculated ${arg(toolCall.arguments.expression, 'the expression')}.`;
-  }
-  if (toolCall.name === 'get_world_time') {
-    return `Here is the current time for ${arg(toolCall.arguments.locations, 'those locations')}.`;
-  }
-  return `I've executed ${toolCall.name.replace(/_/g, ' ')}.`;
-}
-
-// ─── Mock Responses (for demo mode without an API key) ───
-
-interface MockScenario {
-  keywords: string[];
-  response: string;
-  toolCall?: Omit<ToolCall, 'id' | 'status'>;
-}
-
-const mockScenarios: MockScenario[] = [
-  {
-    keywords: ['plan my afternoon', 'afternoon', 'plan afternoon'],
-    response: 'I\'ve organized your afternoon. I blocked out 90 minutes of dedicated focus time and lined up your high-priority items.',
-    toolCall: {
-      name: 'add_calendar_event',
-      arguments: {
-        title: 'Deep Work: Core Architecture',
-        time: '2:00 PM',
-        date: 'This afternoon',
-      },
-    },
-  },
-  {
-    keywords: ['brief me on today', 'brief me', 'today briefing', 'morning brief'],
-    response: 'Good morning! All 8 workspace integrations are synced. You have 2 calendar events scheduled, no pending system alerts, and your smart workspace is running on optimal settings.',
-    toolCall: {
-      name: 'add_calendar_event',
-      arguments: {
-        title: 'Workspace Review Sync',
-        time: '11:00 AM',
-        date: 'Today',
-      },
-    },
-  },
-  {
-    keywords: ['prepare for a meeting', 'meeting prep', 'prepare meeting'],
-    response: 'I\'ve prepared your briefing pack for the upcoming meeting and allocated a 15-minute preparation window on your schedule.',
-    toolCall: {
-      name: 'add_calendar_event',
-      arguments: {
-        title: 'Meeting Preparation Window',
-        time: '3:45 PM',
-        date: 'Today',
-      },
-    },
-  },
-  {
-    keywords: ['focus routine', 'focus mode'],
-    response: 'Focus routine initiated. Studio lights have been dialed to cyber focus tint and notifications are silenced.',
-    toolCall: {
-      name: 'toggle_smart_home_device',
-      arguments: {
-        device_name: 'Studio Focus Lights',
-        state: 'on',
-      },
-    },
-  },
-  {
-    keywords: ['evening scene', 'evening', 'night mode'],
-    response: 'Evening scene enabled. Ambient mood lighting engaged and climate set to comfortable evening levels.',
-    toolCall: {
-      name: 'toggle_smart_home_device',
-      arguments: {
-        device_name: 'Living Room Ambient Lights',
-        state: 'on',
-      },
-    },
-  },
-  {
-    keywords: ['timesfm', 'research briefing: timesfm'],
-    response: 'TimesFM (Time-Series Foundation Model) by Google Research is a pretrained decoder-only foundation model engineered for zero-shot time-series forecasting. It delivers state-of-the-art predictive accuracy across enterprise and scientific domains.',
-  },
-  {
-    keywords: ['schedule', 'meeting', 'appointment', 'book', 'calendar', 'remind'],
-    response: 'I\'ve scheduled that for you. The event has been confirmed and synced to your calendar.',
-    toolCall: {
-      name: 'add_calendar_event',
-      arguments: {
-        title: 'Project Synchronization',
-        time: '3:00 PM',
-        date: 'Tomorrow',
-      },
-    },
-  },
-  {
-    keywords: ['light', 'lights', 'lamp'],
-    response: 'Done! I\'ve adjusted the lighting for your workspace.',
-    toolCall: {
-      name: 'toggle_smart_home_device',
-      arguments: {
-        device_name: 'Living Room Lights',
-        state: 'on',
-      },
-    },
-  },
-  {
-    keywords: ['fan', 'ac', 'air conditioner', 'thermostat', 'temperature', 'heater'],
-    response: 'Climate control updated. Setting temperature to 71°F.',
-    toolCall: {
-      name: 'toggle_smart_home_device',
-      arguments: {
-        device_name: 'Workspace Thermostat',
-        state: 'on',
-      },
-    },
-  },
-];
-
-const genericResponses = [
-  "I'm Voxelle, your ambient AI co-pilot. I can coordinate calendar events, automations, smart devices, and multimodal image analysis. What would you like to put in motion?",
-  "Workspace connected and ready. Try asking me to plan your afternoon, brief you on today, or toggle your connected tools.",
-  "Understood. All workspace telemetry is active and encrypted. You can interact by typing or tapping the voice microphone.",
-  "I'm monitoring your workspace signals. Let me know if you'd like to schedule events or adjust your connected environment.",
-];
-
 function extractScheduleArgs(userMessage: string): ToolCall['arguments'] {
   const lower = userMessage.toLowerCase();
 
-  let date = 'Tomorrow';
+  let date = '';
   const isoMatch = userMessage.match(/\b(\d{4}-\d{2}-\d{2})\b/);
-  if (isoMatch) date = isoMatch[1];
+  const named = userMessage.match(/\b((?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}(?:,?\s+\d{4})?)\b/i);
+  if (named) date = named[1];
+  else if (isoMatch) date = isoMatch[1];
   else if (lower.includes('this afternoon')) date = 'This afternoon';
   else if (lower.includes('tonight') || lower.includes('this evening')) date = 'Today';
   else if (lower.includes('today')) date = 'Today';
@@ -300,24 +135,25 @@ function extractScheduleArgs(userMessage: string): ToolCall['arguments'] {
 
   const timeMatch = userMessage.match(/\b(\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.))\b/i)
     ?? userMessage.match(/\bat\s+(\d{1,2}:\d{2})\b/i);
-  const time = timeMatch ? timeMatch[1].trim() : '3:00 PM';
+  const time = timeMatch ? timeMatch[1].trim() : '';
 
   const durMatch = userMessage.match(/\b(\d{1,3})\s*(?:-|\s)?(?:min|mins|minute|minutes)\b/i);
   const duration_minutes = durMatch ? Number(durMatch[1]) : undefined;
 
-  let title = 'Project Synchronization';
+  let title = '';
   const quoted = userMessage.match(/["“]([^"”]+)["”]/);
   if (quoted?.[1]) {
     title = quoted[1].trim();
   } else {
     const cleaned = userMessage
-      .replace(/^(?:please\s+)?(?:schedule|book|add|create|set up|draft)\s+(?:a|an|the)?\s*/i, '')
+      .replace(date, '')
+      .replace(/^(?:please\s+)?(?:schedule|book|add|create|set up|draft)\s+(?:(?:an?|the)\s+)?/i, '')
       .replace(/\b(?:today|tomorrow|this afternoon|tonight|this evening)\b/gi, '')
       .replace(/\bat\s+\d{1,2}(?::\d{2})?\s*(?:am|pm|a\.m\.|p\.m\.)?/gi, '')
       .replace(/\bfor\s+\d{1,3}\s*(?:-|\s)?(?:min|mins|minute|minutes)\b/gi, '')
       .replace(/\b\d{4}-\d{2}-\d{2}\b/g, '')
       .replace(/\s+/g, ' ')
-      .replace(/^[\s,.:-]+|[\s,.:-]+$/g, '');
+      .replace(/^[\s,.:-]+|(?:\s+on)?[\s,.:-]*$/g, '');
     if (cleaned.length >= 2 && cleaned.length <= 64) {
       title = cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
     }
@@ -327,7 +163,7 @@ function extractScheduleArgs(userMessage: string): ToolCall['arguments'] {
     title,
     time,
     date,
-    ...(duration_minutes ? { duration_minutes } : {}),
+    ...(duration_minutes !== undefined ? { duration_minutes } : {}),
   };
 }
 
@@ -365,7 +201,7 @@ function extractSmartHomeArgs(userMessage: string): ToolCall['arguments'] {
   const setting = settingMatch ? settingMatch[1].replace(/\s+/g, '') : undefined;
 
   let device_name = 'Living Room Lights';
-  if (lower.includes('thermostat') || lower.includes('ac') || lower.includes('temperature') || lower.includes('heater')) {
+  if (lower.includes('thermostat') || /\b(ac|air conditioner)\b/.test(lower) || lower.includes('temperature') || lower.includes('heater')) {
     device_name = 'Workspace Thermostat';
   } else if (lower.includes('fan')) {
     device_name = 'Workspace Fan';
@@ -418,39 +254,23 @@ export function getMockResponse(userMessage: string): {
     };
   }
 
-  for (const scenario of mockScenarios) {
-    if (scenario.keywords.some((kw) => lowerMessage.includes(kw))) {
-      let toolCallSpec = scenario.toolCall;
-      let responseText = scenario.response;
-
-      if (scenario.toolCall?.name === 'add_calendar_event' && scenario.keywords.includes('schedule')) {
-        const dynamicArgs = extractScheduleArgs(userMessage);
-        toolCallSpec = { name: 'add_calendar_event', arguments: dynamicArgs };
-        responseText = `I've scheduled "${dynamicArgs.title}" for ${dynamicArgs.date} at ${dynamicArgs.time}. Download the .ics invite below to add it to your calendar.`;
-      } else if (scenario.toolCall?.name === 'toggle_smart_home_device' && scenario.keywords.includes('light')) {
-        const dynamicArgs = extractSmartHomeArgs(userMessage);
-        toolCallSpec = { name: 'toggle_smart_home_device', arguments: dynamicArgs };
-        const settingPart = dynamicArgs.setting ? ` (${dynamicArgs.setting})` : '';
-        responseText = `Simulated: ${dynamicArgs.device_name} set to ${dynamicArgs.state}${settingPart}. No physical hub is connected.`;
-      }
-
-      const toolCalls: ToolCall[] | undefined = toolCallSpec
-        ? [
-            {
-              ...toolCallSpec,
-              id: `tool_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
-              status: 'executing' as const,
-            },
-          ]
-        : undefined;
-
-      return {
-        response: responseText,
-        toolCalls,
-      };
-    }
+  const schedule = /^(?:please\s+)?(?:schedule|book|remind|set up|draft|add|create)\b/.test(lowerMessage);
+  const afternoon = /^(?:please )?plan (?:my )?afternoon[.!?]?$/.test(lowerMessage);
+  const device = /\b(lights?|lamp|fan|thermostat|ac|air conditioner|temperature|heater)\b/.test(lowerMessage)
+    && /^(?:please )?(turn|switch|shut|disable|enable|dim|set)\b/.test(lowerMessage);
+  if (schedule || afternoon || device) {
+    const args = afternoon
+      ? {title: 'Focus time', date: 'today', time: '2:00 PM', duration_minutes: 90}
+      : schedule ? extractScheduleArgs(userMessage) : extractSmartHomeArgs(userMessage);
+    return {
+      response: '',
+      toolCalls: [{
+        id: crypto.randomUUID(),
+        name: device && !schedule ? 'toggle_smart_home_device' : 'add_calendar_event',
+        arguments: args,
+        status: 'executing',
+      }],
+    };
   }
-
-  const randomIndex = Math.floor(Math.random() * genericResponses.length);
-  return { response: genericResponses[randomIndex] };
+  return { response: 'Demo mode can draft a calendar invite, simulate a device, calculate an expression or check world times.' };
 }
