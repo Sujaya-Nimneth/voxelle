@@ -1,5 +1,7 @@
 'use client';
 
+import { Icon as Glyph } from '@astryxdesign/core/Icon';
+
 import { useState } from 'react';
 import { Calendar, Download, X } from 'lucide-react';
 import { Banner } from '@astryxdesign/core/Banner';
@@ -102,7 +104,7 @@ export default function ToolEventList({
             {ev.ics ? (
               <Button
                 label="Download .ics"
-                icon={<Download size={14} aria-hidden="true" />}
+                icon={<Glyph icon={Download} size="sm" />}
                 variant="primary"
                 size="sm"
                 onClick={() =>
@@ -116,7 +118,7 @@ export default function ToolEventList({
             {onDismiss ? (
               <Button
                 label="Dismiss"
-                icon={<X size={14} aria-hidden="true" />}
+                icon={<Glyph icon={X} size="sm" />}
                 variant="ghost"
                 size="sm"
                 onClick={() => onDismiss(ev.id)}
@@ -150,7 +152,7 @@ export default function ToolEventList({
             <Button
               key={`ics-${ev.id}`}
               label={`Download ${ev.toolCall.arguments.title || 'event'}.ics`}
-              icon={<Calendar size={14} aria-hidden="true" />}
+              icon={<Glyph icon={Calendar} size="sm" />}
               variant="secondary"
               size="sm"
               onClick={() =>

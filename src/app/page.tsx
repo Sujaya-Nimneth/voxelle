@@ -1,5 +1,7 @@
 'use client';
 
+import { Icon as Glyph } from '@astryxdesign/core/Icon';
+
 import {
   Suspense,
   useCallback,
@@ -368,7 +370,7 @@ function VoxelleWorkspace() {
                 <IconButton
                   label="Search threads and commands (⌘K)"
                   tooltip="Search & commands (⌘K)"
-                  icon={<Search size={18} aria-hidden="true" />}
+                  icon={<Glyph icon={Search} size="md" />}
                   variant="ghost"
                   size="sm"
                   onClick={handleOpenCommandPalette}
@@ -385,7 +387,7 @@ function VoxelleWorkspace() {
                 />
                 <Button
                   label="Activity"
-                  icon={<Activity size={16} aria-hidden="true" />}
+                  icon={<Glyph icon={Activity} size="sm" />}
                   endContent={
                     badgeCount > 0 ? (
                       <Badge variant="info" label={badgeCount} />

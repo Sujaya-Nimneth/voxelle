@@ -1,5 +1,7 @@
 'use client';
 
+import { Icon as Glyph } from '@astryxdesign/core/Icon';
+
 import { useMemo } from 'react';
 import {
   Activity,
@@ -233,7 +235,7 @@ export default function WorkspaceCommandPalette({
         return (
           <HStack justify="between" align="center" width="100%" gap={3}>
             <HStack align="center" gap={2}>
-              <Icon size={15} aria-hidden="true" />
+              <Glyph icon={Icon} size="sm" />
               <Text type="body">{item.label}</Text>
             </HStack>
             {badgeText ? (

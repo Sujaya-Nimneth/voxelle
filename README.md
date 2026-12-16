@@ -97,7 +97,7 @@ Design notes worth reading in the source:
 ## 🚀 Getting started
 
 ```bash
-git clone https://github.com/your-username/voxelle.git
+git clone https://github.com/Sujaya-Nimneth/voxelle.git
 cd voxelle
 npm install
 cp .env.example .env.local

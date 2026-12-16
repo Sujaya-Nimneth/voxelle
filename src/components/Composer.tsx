@@ -1,5 +1,7 @@
 'use client';
 
+import { Icon as Glyph } from '@astryxdesign/core/Icon';
+
 import { memo, useCallback, useEffect, useRef, useState } from 'react';
 import {
   Image as ImageIcon,
@@ -179,7 +181,7 @@ export const Composer = memo(function Composer({
             <Token
               label={attachedFileName}
               color="blue"
-              icon={<ImageIcon size={14} aria-hidden="true" />}
+              icon={<Glyph icon={ImageIcon} size="sm" />}
               onRemove={() => {
                 selectFile(null);
                 setAttachedFileName('Attached image');
@@ -246,7 +248,7 @@ export const Composer = memo(function Composer({
           <IconButton
             label={showDropzone ? 'Hide image dropzone' : 'Attach image'}
             tooltip={showDropzone ? 'Hide attachment tray' : 'Attach or paste image'}
-            icon={<ImagePlus size={18} aria-hidden="true" />}
+            icon={<Glyph icon={ImagePlus} size="md" />}
             variant={uploadedImage || showDropzone ? 'secondary' : 'ghost'}
             size="md"
             onClick={() => setShowDropzone((v) => !v)}
@@ -256,9 +258,9 @@ export const Composer = memo(function Composer({
             tooltip={autoSpeak ? 'Spoken replies on' : 'Spoken replies off'}
             icon={
               autoSpeak ? (
-                <Volume2 size={18} aria-hidden="true" />
+                <Glyph icon={Volume2} size="md" />
               ) : (
-                <VolumeX size={18} aria-hidden="true" />
+                <Glyph icon={VolumeX} size="md" />
               )
             }
             variant="ghost"
@@ -272,7 +274,7 @@ export const Composer = memo(function Composer({
           {status === 'speaking' ? (
             <Button
               label="Mute"
-              icon={<Square size={14} aria-hidden="true" />}
+              icon={<Glyph icon={Square} size="sm" />}
               variant="secondary"
               size="md"
               onClick={onStopSpeaking}
@@ -289,9 +291,9 @@ export const Composer = memo(function Composer({
             }
             icon={
               isListening ? (
-                <MicOff size={18} aria-hidden="true" />
+                <Glyph icon={MicOff} size="md" />
               ) : (
-                <Mic size={18} aria-hidden="true" />
+                <Glyph icon={Mic} size="md" />
               )
             }
             variant={isListening ? 'primary' : 'secondary'}

@@ -1,5 +1,7 @@
 'use client';
 
+import { Icon as Glyph } from '@astryxdesign/core/Icon';
+
 import { Calculator, Calendar, Clock, Image as ImageIcon, Lightbulb, Mic, Play } from 'lucide-react';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
@@ -98,7 +100,7 @@ export default function CapabilitiesDialog({
                   <VStack gap={2}>
                     <HStack justify="between" align="center">
                       <HStack gap={2} align="center">
-                        <Mic size={16} aria-hidden="true" />
+                        <Glyph icon={Mic} size="sm" />
                         <Text type="label">Browser voice</Text>
                       </HStack>
                       <Text type="supporting">Local DSP</Text>
@@ -113,7 +115,7 @@ export default function CapabilitiesDialog({
                   <VStack gap={2}>
                     <HStack justify="between" align="center">
                       <HStack gap={2} align="center">
-                        <ImageIcon size={16} aria-hidden="true" />
+                        <Glyph icon={ImageIcon} size="sm" />
                         <Text type="label">Vision attachments</Text>
                       </HStack>
                       <Text type="supporting">Up to 4 MB</Text>
@@ -132,7 +134,7 @@ export default function CapabilitiesDialog({
                       <VStack gap={2}>
                         <HStack justify="between" align="center">
                           <HStack gap={2} align="center">
-                            <Icon size={16} aria-hidden="true" />
+                            <Glyph icon={Icon} size="sm" />
                             <Text type="label">{meta?.title || tool.name}</Text>
                           </HStack>
                           <Text type="supporting">{meta?.badge || 'Tool'}</Text>
@@ -144,7 +146,7 @@ export default function CapabilitiesDialog({
                           <HStack justify="end">
                             <Button
                               label="Try example"
-                              icon={<Play size={13} aria-hidden="true" />}
+                              icon={<Glyph icon={Play} size="sm" />}
                               variant="secondary"
                               size="sm"
                               onClick={() => {

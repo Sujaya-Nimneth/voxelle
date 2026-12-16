@@ -20,7 +20,11 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+const origin = process.env.SITE_URL ||
+  (process.env.VERCEL_PROJECT_PRODUCTION_URL && "https://" + process.env.VERCEL_PROJECT_PRODUCTION_URL);
+
 export const metadata: Metadata = {
+  metadataBase: new URL(origin || "http://localhost:3000"),
   title: "Voxelle — Voice-first AI workspace",
   description:
     "A voice-first, multimodal AI assistant. Talk naturally, stream replies, and run real tools — calendar events with downloadable files, image analysis, and honest session telemetry.",
@@ -30,13 +34,13 @@ export const metadata: Metadata = {
     title: "Voxelle — Voice-first AI workspace",
     description: "Voice-first AI assistant with streaming replies and real tool execution.",
     type: "website",
-    images: [{ url: "/og-image.png", width: 1200, height: 630 }],
+    images: origin ? [{ url: "/og-image.png", width: 1200, height: 630 }] : [],
   },
   twitter: {
     card: "summary_large_image",
     title: "Voxelle — Voice-first AI workspace",
     description: "Voice-first AI assistant with streaming replies and real tool execution.",
-    images: ["/og-image.png"],
+    images: origin ? ["/og-image.png"] : [],
   },
 };
 

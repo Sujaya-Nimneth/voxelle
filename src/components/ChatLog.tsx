@@ -1,5 +1,7 @@
 'use client';
 
+import { Icon as Glyph } from '@astryxdesign/core/Icon';
+
 import { memo, useCallback, useState, type ReactNode } from 'react';
 import {
   AlertTriangle,
@@ -183,7 +185,7 @@ function ChatLog({
           >
             <VStack gap={1}>
               <HStack gap={2} align="center">
-                <Icon size={15} aria-hidden="true" />
+                <Glyph icon={Icon} size="sm" />
                 <Text type="label">{title}</Text>
               </HStack>
               <Text type="supporting" color="secondary" maxLines={2}>
@@ -207,7 +209,7 @@ function ChatLog({
               return (
                 <ChatSystemMessage
                   key={msg.id}
-                  icon={<AlertTriangle size={14} aria-hidden="true" />}
+                  icon={<Glyph icon={AlertTriangle} size="sm" />}
                   className={useContentVisibility ? 'vox-cv-auto' : undefined}
                 >
                   {msg.content}
@@ -240,9 +242,9 @@ function ChatLog({
                             tooltip="Copy Markdown reply"
                             icon={
                               copiedMessageId === msg.id ? (
-                                <Check size={14} aria-hidden="true" />
+                                <Glyph icon={Check} size="sm" />
                               ) : (
-                                <Copy size={14} aria-hidden="true" />
+                                <Glyph icon={Copy} size="sm" />
                               )
                             }
                             variant="ghost"
@@ -253,7 +255,7 @@ function ChatLog({
                             <IconButton
                               label="Read reply aloud"
                               tooltip="Speak aloud"
-                              icon={<Volume2 size={14} aria-hidden="true" />}
+                              icon={<Glyph icon={Volume2} size="sm" />}
                               variant="ghost"
                               size="sm"
                               onClick={() => onSpeakMessage(msg.content)}
