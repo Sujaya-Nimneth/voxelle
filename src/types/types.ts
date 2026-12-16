@@ -5,6 +5,7 @@ export interface Message {
   role: 'user' | 'assistant' | 'system';
   content: string;
   timestamp: number;
+  notice?: string;
   hadImage?: boolean;
   image?: string; // base64 data URI
   isStreaming?: boolean; // true while reply deltas are still arriving

@@ -163,7 +163,7 @@ function ActivityRail({
           <VStack gap={1}>
             <Text type="label">Audio privacy</Text>
             <Text type="supporting" color="secondary">
-              Microphone analysis happens locally in your browser. Only text transcripts and attached images are sent to the assistant endpoint.
+              The meter runs locally. Your browser may send audio to a recognition service. Voxelle receives transcripts and attachments.
             </Text>
           </VStack>
         </HStack>

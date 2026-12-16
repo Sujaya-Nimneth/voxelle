@@ -32,6 +32,7 @@ export function useChatPipeline({
   autoSpeak,
   ttsSupported,
 }: ChatPipelineDeps) {
+  const [announcement, setAnnouncement] = useState('');
   const [status, setStatus] = useState<AssistantStatus>('idle');
   const [messages, setMessages] = useState<Message[]>([]);
   const [toolEvents, setToolEvents] = useState<ToolEvent[]>([]);
@@ -166,6 +167,7 @@ export function useChatPipeline({
 
       // Transfer ownership at dispatch. A later selection belongs to the next turn.
       if (!isRetry && image) setUploadedImage(null);
+      setAnnouncement('');
       setStatus('processing');
 
       const signalLabel = userMessage.content || 'Visual signal';
@@ -250,6 +252,7 @@ export function useChatPipeline({
               setDegradedReason(meta.degraded ? meta.reason ?? null : null);
             }
             if (meta.notice) {
+              setMessages(prev => prev.map(m => m.id === shellId ? { ...m, notice: meta.notice } : m));
               addSessionEvent('Provider notice', meta.notice, 'warn');
             }
           },
@@ -333,6 +336,7 @@ export function useChatPipeline({
           )
         );
 
+        setAnnouncement(wasTruncated ? 'Response interrupted' : 'Voxelle replied. ' + finalText.slice(0, 260));
         // Real throughput telemetry, not decoration.
         const ttft = firstTokenAt !== null ? firstTokenAt - requestStart : null;
         addSessionEvent(
@@ -480,6 +484,7 @@ export function useChatPipeline({
   // superseded request's catch path must not touch state after this) and
   // clear pipeline-owned state. Speech/localStorage concerns live above.
   const resetConversation = useCallback(() => {
+    setAnnouncement('');
     requestGenerationRef.current++;
     imageOptimizeSeqRef.current++;
     if (abortControllerRef.current) {
@@ -501,6 +506,7 @@ export function useChatPipeline({
 
   return useMemo(
     () => ({
+      announcement,
       retryBlocked,
       status,
 
@@ -523,6 +529,7 @@ export function useChatPipeline({
       isBusy,
     }),
     [
+      announcement,
       retryBlocked,
       status,
       messages,

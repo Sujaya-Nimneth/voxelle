@@ -22,6 +22,7 @@ import { IconButton } from '@astryxdesign/core/IconButton';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { Text } from '@astryxdesign/core/Text';
 import { Token } from '@astryxdesign/core/Token';
+import { MAX_PROMPT } from '@/lib/limits';
 import type { AssistantStatus } from '@/types/types';
 import ImageDropzone, { validateAndReadImageFile } from './ImageDropzone';
 
@@ -67,7 +68,17 @@ export const Composer = memo(function Composer({
   const inputHandleRef = useRef<ChatComposerInputHandle | null>(null);
 
   const isProcessing = status === 'processing';
-  const canSend = !isProcessing && (draft.trim().length > 0 || Boolean(uploadedImage));
+  const [vision, setVision] = useState<boolean | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    fetch('/api/chat', {signal: controller.signal})
+      .then(response => response.json())
+      .then(data => setVision(data.vision === true))
+      .catch(() => { if (!controller.signal.aborted) setVision(false); });
+    return () => controller.abort();
+  }, []);
+  const tooLong = draft.length > MAX_PROMPT;
+  const canSend = !tooLong && !isProcessing && (draft.trim().length > 0 || Boolean(uploadedImage));
 
   // External focus trigger (e.g., PermissionWarning "Focus input" action)
   useEffect(() => {
@@ -140,7 +151,7 @@ export const Composer = memo(function Composer({
     (rawValue?: string) => {
       if (isProcessing) return;
       const text = (rawValue ?? draft).trim();
-      if (!text && !uploadedImage) return;
+      if (text.length > MAX_PROMPT || (!text && !uploadedImage)) return;
       const accepted = onSendMessage(text || 'Describe this image');
       if (accepted === false) return;
       setDraft('');
@@ -158,6 +169,11 @@ export const Composer = memo(function Composer({
       label={uploadedImage ? attachedFileName : 'Attach image'}
     >
       <VStack gap={2}>
+        {vision !== true && (
+          <Text type="supporting" role="status">
+            {vision === null ? 'Checking image support…' : 'Image analysis is unavailable. Only configured Gemini can inspect attachments.'}
+          </Text>
+        )}
         {uploadedImage ? (
           <HStack gap={2} align="center" wrap="wrap">
             <Token
@@ -195,7 +211,7 @@ export const Composer = memo(function Composer({
       onStop={onStopGenerating}
       isStopShown={isProcessing}
       drawer={drawerContent}
-      status={fileError ? { type: 'error', message: fileError } : undefined}
+      status={tooLong ? { type: 'error', message: 'Shorten your message to 4,000 characters.' } : fileError ? { type: 'error', message: fileError } : undefined}
       headerContext={
         isListening && interimTranscript ? (
           <Text type="supporting" color="accent" maxLines={1}>

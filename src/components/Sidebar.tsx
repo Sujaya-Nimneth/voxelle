@@ -10,7 +10,6 @@ import {
   Trash2,
 } from 'lucide-react';
 import { AlertDialog } from '@astryxdesign/core/AlertDialog';
-import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Divider } from '@astryxdesign/core/Divider';
 import { IconButton } from '@astryxdesign/core/IconButton';
@@ -69,9 +68,9 @@ function Sidebar({
             subheading={isDegraded ? 'Demo fallback' : activeProvider || 'Voice workspace'}
             headerEndContent={
               isDegraded ? (
-                <Badge variant="warning" label="Demo" />
+                <Text type="supporting">Demo</Text>
               ) : (
-                <Badge variant="neutral" label="Beta" />
+                <Text type="supporting">Beta</Text>
               )
             }
           />

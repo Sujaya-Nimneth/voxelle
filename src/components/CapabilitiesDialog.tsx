@@ -1,7 +1,6 @@
 'use client';
 
 import { Calculator, Calendar, Clock, Image as ImageIcon, Lightbulb, Mic, Play } from 'lucide-react';
-import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Dialog, DialogHeader } from '@astryxdesign/core/Dialog';
@@ -102,7 +101,7 @@ export default function CapabilitiesDialog({
                         <Mic size={16} aria-hidden="true" />
                         <Text type="label">Browser voice</Text>
                       </HStack>
-                      <Badge variant="success" label="Local DSP" />
+                      <Text type="supporting">Local DSP</Text>
                     </HStack>
                     <Text type="supporting" color="secondary">
                       The meter runs locally. Your browser may send audio to a speech recognition service.
@@ -117,7 +116,7 @@ export default function CapabilitiesDialog({
                         <ImageIcon size={16} aria-hidden="true" />
                         <Text type="label">Vision attachments</Text>
                       </HStack>
-                      <Badge variant="neutral" label="Up to 4 MB" />
+                      <Text type="supporting">Up to 4 MB</Text>
                     </HStack>
                     <Text type="supporting" color="secondary">
                       Drag, upload, or paste (⌘V) PNG, JPEG, WebP, or GIF images directly into the composer for visual analysis.
@@ -136,10 +135,7 @@ export default function CapabilitiesDialog({
                             <Icon size={16} aria-hidden="true" />
                             <Text type="label">{meta?.title || tool.name}</Text>
                           </HStack>
-                          <Badge
-                            variant={meta?.variant || 'neutral'}
-                            label={meta?.badge || 'Tool'}
-                          />
+                          <Text type="supporting">{meta?.badge || 'Tool'}</Text>
                         </HStack>
                         <Text type="supporting" color="secondary">
                           {tool.description}

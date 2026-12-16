@@ -4,14 +4,14 @@ import { useState } from 'react';
 import { FileInput } from '@astryxdesign/core/FileInput';
 import { VStack } from '@astryxdesign/core/Stack';
 
-export const MAX_IMAGE_BYTES = 4 * 1024 * 1024;
+import { MAX_IMAGE_BYTES, IMAGE_TYPES } from '@/lib/limits';
 
 export function validateAndReadImageFile(
   file: File,
   onSuccess: (dataUrl: string, file: File) => void,
   onError: (msg: string) => void
 ) {
-  if (!file.type.startsWith('image/')) {
+  if (!IMAGE_TYPES.includes(file.type) || !file.size) {
     onError('Please choose an image file (PNG, JPEG, WebP, or GIF).');
     return;
   }
@@ -51,7 +51,7 @@ export default function ImageDropzone({
           label="Attach image"
           isLabelHidden
           mode="dropzone"
-          accept="image/*"
+          accept={IMAGE_TYPES.join(',')}
           maxSize={MAX_IMAGE_BYTES}
           value={image ? selectedFile : null}
           width="100%"

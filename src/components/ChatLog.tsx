@@ -46,7 +46,7 @@ const STARTER_PROMPTS = [
   {
     id: 'smarthome',
     title: 'Smart home (Simulated)',
-    description: 'Dim living room lights to 40% warm white',
+    description: 'Dim living room lights to 40%',
     prompt: 'Set the living room lights to 40%',
     Icon: Lightbulb,
   },
@@ -78,6 +78,12 @@ export interface ChatLogProps {
   ttsSupported: boolean;
   isDegraded?: boolean;
   composer: ReactNode;
+}
+
+// Astryx sets aria-live after spreading props. The workspace owns the single
+// completion announcement, so suppress token and restored-history announcements.
+function silenceLog(element: HTMLDivElement | null) {
+  element?.setAttribute('aria-live', 'off');
 }
 
 function ChatLog({
@@ -195,7 +201,7 @@ function ChatLog({
   return (
     <ChatLayout composer={composer} emptyState={emptyState} density="balanced">
       {hasContent ? (
-        <ChatMessageList align="top" isStreaming={anyStreaming}>
+        <ChatMessageList ref={silenceLog} align="top" isStreaming={anyStreaming}>
           {messages.map((msg, idx) => {
             if (msg.role === 'system') {
               return (
@@ -261,6 +267,8 @@ function ChatLog({
               >
                 <ChatMessageBubble variant={isUser ? 'filled' : 'ghost'}>
                   <VStack gap={2}>
+                    {msg.notice && <Text type="supporting">{msg.notice}</Text>}
+                    {msg.hadImage && !msg.image && <Text type="supporting">Image omitted from history. Reattach it to retry.</Text>}
                     {msg.image ? (
                       // eslint-disable-next-line @next/next/no-img-element -- local base64 data URI preview cannot use next/image optimizer
                       <img

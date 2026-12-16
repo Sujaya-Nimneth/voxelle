@@ -28,13 +28,15 @@ globalThis.localStorage = {
   },
   removeItem: (k) => data.delete(k),
 };
-let recognizer,
+const recognition = {};
+let 
   spoken = [],
   a,
   requests = [];
+window.confirm = () => true;
 window.SpeechRecognition = class {
   constructor() {
-    recognizer = this;
+    Object.assign(recognition, { current: this });
   }
   start() {}
   stop() {}
@@ -110,7 +112,7 @@ test('voice sessions, interrupted streams, retries and uploads stay isolated', a
   await act(async () => {
     a.toggleListening();
   });
-  const old = recognizer;
+  const old = recognition.current;
   const first = a.activeConversationId;
   await act(async () => {
     a.newConversation();
@@ -139,7 +141,7 @@ test('voice sessions, interrupted streams, retries and uploads stay isolated', a
     a.toggleListening();
   });
   await act(async () => {
-    recognizer.onerror({ error: 'not-allowed' });
+    recognition.current.onerror({ error: 'not-allowed' });
   });
   assert.match(a.sttError, /denied/);
   let finish;

@@ -77,6 +77,7 @@ export function useAssistant() {
     processMessage,
     sendTextMessage: sendTyped,
     stopGenerating,
+    announcement,
     retryBlocked,
     retryLastMessage,
     speakMessage,
@@ -201,12 +202,17 @@ export function useAssistant() {
     return sendTyped(text);
   }, [cancelListening, sendTyped]);
 
+  const informed = useRef(false);
   const toggleListening = useCallback(() => {
     if (isBusy()) return;
     if (isListening) {
       stopListening();
       addSessionEvent('Listening paused', 'Mic closed', 'normal');
     } else {
+      if (!informed.current) {
+        if (!window.confirm('The audio meter runs locally. Your browser may send audio to its speech recognition service. Send the transcript to Voxelle when you finish speaking?')) return;
+        informed.current = true;
+      }
       // If Voxelle is speaking or idle, start listening immediately (interrupting speech)
       stopSpeaking();
       startListening();
@@ -237,6 +243,7 @@ export function useAssistant() {
     toggleListening,
     sendTextMessage,
     stopGenerating,
+    announcement,
     retryBlocked,
     retryLastMessage,
     dismissToolEvent,

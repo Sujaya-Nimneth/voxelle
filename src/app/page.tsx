@@ -71,6 +71,7 @@ function VoxelleWorkspace() {
     toggleListening,
     sendTextMessage,
     stopGenerating,
+    announcement,
     retryBlocked,
     retryLastMessage,
     dismissToolEvent,
@@ -196,7 +197,7 @@ function VoxelleWorkspace() {
 
   // Comprehensive accessibility announcements: status transitions & completed replies
   const prevStatusRef = useRef<AssistantStatus>(status);
-  const lastAnnouncedMsgRef = useRef<string | null>(null);
+
   useEffect(() => {
     const prev = prevStatusRef.current;
     if (prev !== status) {
@@ -205,19 +206,7 @@ function VoxelleWorkspace() {
     }
   }, [status]);
 
-  useEffect(() => {
-    for (let i = messages.length - 1; i >= 0; i -= 1) {
-      const m = messages[i];
-      if (m.role === 'assistant' && !m.isStreaming && m.content.trim().length > 0) {
-        if (lastAnnouncedMsgRef.current !== m.id) {
-          lastAnnouncedMsgRef.current = m.id;
-          const preview = m.content.slice(0, 260);
-          setLiveAnnouncement(`Voxelle replied: ${preview}`);
-        }
-        break;
-      }
-    }
-  }, [messages]);
+
 
   // Global keyboard shortcuts (⌘K CommandPalette, ⌘I Activity, ⌘, Settings, Esc mute speech)
   useEffect(() => {
@@ -339,7 +328,7 @@ function VoxelleWorkspace() {
     <>
       <VisuallyHidden>
         <Text as="span" role="status" aria-live="polite" aria-atomic="true">
-          {liveAnnouncement}
+          {announcement || liveAnnouncement}
         </Text>
       </VisuallyHidden>
 
