@@ -34,16 +34,22 @@ export async function parseInput(request: Request) {
   if (!body || !Array.isArray(body.messages)) return reject('Expected a messages array.');
   const { messages, image } = body;
   const last = messages.at(-1);
-  if (last?.role !== 'user' || typeof last.content !== 'string' || (!last.content.trim() && !image)) {
+  if (
+    last?.role !== 'user' ||
+    typeof last.content !== 'string' ||
+    (!last.content.trim() && !image)
+  ) {
     return reject('The final user turn must include text or an image.');
   }
   if (last.content.length > MAX_PROMPT) return reject('Message exceeds 4,000 characters.', 413);
   if (image !== undefined && image !== null) {
-    const match = typeof image === 'string' && image.match(/^data:([^;]+);base64,([A-Za-z0-9+/]+={0,2})$/);
+    const match =
+      typeof image === 'string' && image.match(/^data:([^;]+);base64,([A-Za-z0-9+/]+={0,2})$/);
     if (!match || !IMAGE_TYPES.includes(match[1]) || match[2].length % 4) {
       return reject('Expected a PNG, JPEG, WebP or GIF image.');
     }
-    if (Buffer.byteLength(match[2], 'base64') > MAX_IMAGE_BYTES) return reject('Image exceeds 4 MiB.', 413);
+    if (Buffer.byteLength(match[2], 'base64') > MAX_IMAGE_BYTES)
+      return reject('Image exceeds 4 MiB.', 413);
   }
   return {
     sanitizedMessages: sanitizeMessages(messages, Boolean(image)),

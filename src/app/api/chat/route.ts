@@ -33,10 +33,17 @@ export async function POST(request: NextRequest) {
     const client = process.env.TRUST_PROXY === '1' ? request.headers.get('x-real-ip') : null;
     const status = shared
       ? await sharedQuota(request.headers, process.env, fetch)
-      : checkRateLimit(client || 'local') ? 200 : 429;
+      : checkRateLimit(client || 'local')
+        ? 200
+        : 429;
     if (status !== 200) {
       return NextResponse.json(
-        { error: status === 429 ? 'Request limit reached. Wait before retrying.' : 'Chat access unavailable.' },
+        {
+          error:
+            status === 429
+              ? 'Request limit reached. Wait before retrying.'
+              : 'Chat access unavailable.',
+        },
         { status, headers: status === 429 ? { 'Retry-After': '60' } : {} }
       );
     }
@@ -47,7 +54,11 @@ export async function POST(request: NextRequest) {
     // 3. Dispatch to provider — every path streams NDJSON events. The request
     // signal is threaded through so a client disconnect also cancels the
     // upstream provider call instead of streaming it into the void.
-    const { streamGemini, streamGroq, streamMock } = createProviders(process.env, fetch, !!validatedImage);
+    const { streamGemini, streamGroq, streamMock } = createProviders(
+      process.env,
+      fetch,
+      !!validatedImage
+    );
     switch (AI_PROVIDER) {
       case 'gemini':
         if (!GEMINI_API_KEY) {
@@ -81,7 +92,10 @@ export async function POST(request: NextRequest) {
 
       case 'mock':
       default:
-        return streamNdjson(streamMock(sanitizedMessages, false, undefined, timeZone), request.signal);
+        return streamNdjson(
+          streamMock(sanitizedMessages, false, undefined, timeZone),
+          request.signal
+        );
     }
   } catch {
     console.error('Chat API unexpected error');
@@ -126,7 +140,10 @@ function checkRateLimit(ip: string): boolean {
 
 // ─── NDJSON stream plumbing ───
 
-function streamNdjson(events: AsyncGenerator<ChatStreamEvent>, requestSignal?: AbortSignal): Response {
+function streamNdjson(
+  events: AsyncGenerator<ChatStreamEvent>,
+  requestSignal?: AbortSignal
+): Response {
   const encoder = new TextEncoder();
   const stream = new ReadableStream<Uint8Array>({
     async start(controller) {
@@ -171,4 +188,3 @@ function streamNdjson(events: AsyncGenerator<ChatStreamEvent>, requestSignal?: A
     },
   });
 }
-

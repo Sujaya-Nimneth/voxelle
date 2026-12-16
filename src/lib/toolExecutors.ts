@@ -35,10 +35,7 @@ export interface ExecuteToolOptions {
   timeZone?: string;
 }
 
-export function executeToolCall(
-  call: ToolCall,
-  options?: ExecuteToolOptions
-): ToolExecutionResult {
+export function executeToolCall(call: ToolCall, options?: ExecuteToolOptions): ToolExecutionResult {
   const now = options?.now ?? new Date();
   const timeZone = options?.timeZone;
 
@@ -54,26 +51,34 @@ export function executeToolCall(
       const time = str(call.arguments.time, '');
       const durationMinutes = num(call.arguments.duration_minutes);
       if (!title || !time || !date) return reject('Please specify the event title, date and time.');
-      if (call.arguments.duration_minutes !== undefined &&
-          (!durationMinutes || !Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 720)) {
+      if (
+        call.arguments.duration_minutes !== undefined &&
+        (!durationMinutes ||
+          !Number.isInteger(durationMinutes) ||
+          durationMinutes < 5 ||
+          durationMinutes > 720)
+      ) {
         return reject('Please specify a duration between 5 and 720 whole minutes.');
       }
       try {
         const { ics, start } = calendar({ title, date, time, durationMinutes, timeZone }, now);
         return {
           ok: true,
-          message: `Invite for "${title}" ready for ${start.toPlainDate()} at ${start.toPlainTime().toString({smallestUnit: 'minute'})} (${start.timeZoneId}). Download and import it to add it to your calendar.`,
+          message: `Invite for "${title}" ready for ${start.toPlainDate()} at ${start.toPlainTime().toString({ smallestUnit: 'minute' })} (${start.timeZoneId}). Download and import it to add it to your calendar.`,
           ics,
           simulated: false,
         };
       } catch {
-        return reject('Please provide a valid, unambiguous future date and time, including AM or PM or a 24-hour time.');
+        return reject(
+          'Please provide a valid, unambiguous future date and time, including AM or PM or a 24-hour time.'
+        );
       }
     }
     case 'toggle_smart_home_device': {
       const device = str(call.arguments.device_name, '');
       const state = str(call.arguments.state, '');
-      if (!device || !['on', 'off'].includes(state)) return reject('Please specify a device and on or off.');
+      if (!device || !['on', 'off'].includes(state))
+        return reject('Please specify a device and on or off.');
       const setting = str(call.arguments.setting, '');
       const detail = setting ? ` (${setting})` : '';
       // No hardware integration exists; the result says so plainly.
@@ -260,9 +265,7 @@ export function evaluateMathExpression(expr: string): number | null {
 
 export function formatCalculatedNumber(value: number): string {
   const normalized = Number(value.toFixed(10));
-  return Number.isInteger(normalized)
-    ? String(normalized)
-    : normalized.toString();
+  return Number.isInteger(normalized) ? String(normalized) : normalized.toString();
 }
 
 // ─── World Clock Lookup ───
@@ -301,7 +304,12 @@ export function resolveWorldTimes(
 ): { entries: WorldTimeEntry[]; unknown: string[] } {
   const parts = locations
     .split(/,|\band\b/i)
-    .map((p) => p.replace(/^(?:in|the)\s+/i, '').replace(/[?.,!]+$/, '').trim())
+    .map((p) =>
+      p
+        .replace(/^(?:in|the)\s+/i, '')
+        .replace(/[?.,!]+$/, '')
+        .trim()
+    )
     .filter(Boolean);
 
   const entries: WorldTimeEntry[] = [];
@@ -376,9 +384,7 @@ function toIcsUtcTime(date: Date): string {
 }
 
 // "3:00 PM", "14:30", "2pm", "9 a.m." → {hour, minute}; null when unparseable.
-export function parseTimeString(
-  value: string
-): { hour: number; minute: number } | null {
+export function parseTimeString(value: string): { hour: number; minute: number } | null {
   const match = value.trim().match(/^(\d{1,2})(?::(\d{2}))?\s*([ap]\.?m\.?)?$/i);
   if (!match) return null;
 
@@ -404,8 +410,11 @@ function resolveDay(value: string, today: Temporal.PlainDate) {
   if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return Temporal.PlainDate.from(v);
   const match = v.match(/^([a-z]+)\s+(\d{1,2})(?:,?\s+(\d{4}))?$/);
   if (!match) throw new RangeError('Invalid date');
-  const months = 'january february march april may june july august september october november december'.split(' ');
-  const month = months.findIndex(m => m === match[1] || m.slice(0, 3) === match[1]) + 1;
+  const months =
+    'january february march april may june july august september october november december'.split(
+      ' '
+    );
+  const month = months.findIndex((m) => m === match[1] || m.slice(0, 3) === match[1]) + 1;
   const day = Number(match[2]);
   const nextYear = month < today.month || (month === today.month && day < today.day);
   const year = match[3] ? Number(match[3]) : today.year + Number(nextYear);
@@ -414,7 +423,9 @@ function resolveDay(value: string, today: Temporal.PlainDate) {
 
 export function parseDateString(value: string, now: Date) {
   try {
-    const today = Temporal.Instant.fromEpochMilliseconds(now.getTime()).toZonedDateTimeISO(Temporal.Now.timeZoneId()).toPlainDate();
+    const today = Temporal.Instant.fromEpochMilliseconds(now.getTime())
+      .toZonedDateTimeISO(Temporal.Now.timeZoneId())
+      .toPlainDate();
     const day = resolveDay(value, today);
     return new Date(day.year, day.month - 1, day.day);
   } catch {

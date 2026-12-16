@@ -9,7 +9,11 @@ if total == 1 then redis.call('EXPIRE', KEYS[2], 86400) end
 if total > tonumber(ARGV[1]) then return 0 end
 return 1`;
 
-export async function sharedQuota(headers: Headers, env: Record<string,string | undefined>, transport: typeof fetch) {
+export async function sharedQuota(
+  headers: Headers,
+  env: Record<string, string | undefined>,
+  transport: typeof fetch
+) {
   const id = headers.get('x-voxelle-user');
   if (!id || id.length > 256) return 401;
   const { UPSTASH_REDIS_REST_URL: url, UPSTASH_REDIS_REST_TOKEN: token } = env;
