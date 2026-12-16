@@ -48,6 +48,7 @@ for (const provider of ['gemini', 'groq']) {
   });
   test(provider + ' preserves real executor failure on lost follow-up', async () => {
     let calls = 0;
+    let echo: unknown;
     const events = await run(async (_, init) => {
       const body = JSON.parse(String(init?.body));
       if (++calls === 1) {
@@ -76,13 +77,28 @@ for (const provider of ['gemini', 'groq']) {
               },
         );
       }
-      if (provider === 'gemini') assert.deepEqual(body.contents[1].parts, [signed]);
+      if (provider === 'gemini') echo = body.contents[1].parts;
       return new Response(null, { status: 503 });
     });
     assert.equal(calls, 2);
+    if (provider === 'gemini') assert.deepEqual(echo, [signed]);
     assert.equal(events.at(-1)?.type, 'error');
     assert.match(JSON.stringify(events), /Could not evaluate/);
     assert.doesNotMatch(JSON.stringify(events), /signature|I've calculated/);
+  });
+  test(provider + ' stream errors and timeouts have no successful terminal event', async () => {
+    for (const transport of [
+      async () => sse({error:{message:'internal provider detail'}}),
+      async () => { throw new DOMException('Deadline exceeded', 'TimeoutError'); },
+      async () => new Response(new ReadableStream({
+        start(controller) { controller.error(new Error('Read failed')); },
+      })),
+    ]) {
+      const events = await run(transport);
+      assert.equal(events.at(-1)?.type, 'error');
+      assert.equal(events.some(e => e.type === 'done'), false);
+      assert.doesNotMatch(JSON.stringify(events), /internal provider detail/);
+    }
   });
   test(provider + ' labels unavailable models as degraded', async () => {
     const events = await run(async () => new Response(null, { status: 404 }));

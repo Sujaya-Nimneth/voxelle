@@ -81,7 +81,7 @@ export default function ToolEventList({
 
   const calls: ChatToolCallItem[] = events.map((ev) => ({
     key: ev.id,
-    name: TOOL_LABELS[ev.toolCall.name] || ev.toolCall.name,
+    name: Object.hasOwn(TOOL_LABELS, ev.toolCall.name) ? TOOL_LABELS[ev.toolCall.name] : ev.toolCall.name,
     status: ev.toolCall.status === 'executing' ? 'running' : ev.toolCall.status === 'failed' ? 'error' : 'complete',
     target: summarizeArgs(ev.toolCall.name, ev.toolCall.arguments),
     node: ev.simulated ? 'Simulated' : undefined,

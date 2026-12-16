@@ -43,6 +43,13 @@ async function* parseSse(body: ReadableStream<Uint8Array>): AsyncGenerator<strin
 
 // ─── Tool execution (server-side, shared by every provider path) ───
 
+function toolArgs(input: unknown): ToolCall['arguments'] {
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
+  const entries = Object.entries(input);
+  if (entries.some(([, value]) => !['string', 'boolean', 'number'].includes(typeof value))) return {};
+  return Object.fromEntries(entries);
+}
+
 interface ExecutedTool {
   call: ToolCall;
   result: ToolExecutionResult;
@@ -152,6 +159,7 @@ export function createProviders(
   }
 
   const GEMINI_SYSTEM_INSTRUCTION = `You are Voxelle, a helpful voice-enabled multimodal AI assistant and ambient co-pilot. You can:
+Never claim an invite has been imported or a real device has changed. Report tool failures accurately.
 1. Have natural, concise conversations suited for voice synthesis.
 2. Schedule calendar events using the add_calendar_event tool.
 3. Control smart home devices using the toggle_smart_home_device tool (always mention it is simulated if no hub is connected).
@@ -209,6 +217,7 @@ Keep your responses natural, conversational, and direct since they may be spoken
         throw new Error('Malformed provider event');
       }
 
+      if ('error' in chunk) throw new Error('Gemini stream error');
       const candidate = chunk.candidates?.[0];
       if (candidate?.content?.parts) echo?.push(...candidate.content.parts);
       for (const item of extractGeminiParts(candidate)) {
@@ -246,7 +255,7 @@ Keep your responses natural, conversational, and direct since they may be spoken
           toolCalls.push({
             id: `tool_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`,
             name: item.functionCall.name,
-            arguments: (item.functionCall.args || {}) as ToolCall['arguments'],
+            arguments: toolArgs(item.functionCall.args),
             status: 'executing',
           });
         }
@@ -286,6 +295,7 @@ Keep your responses natural, conversational, and direct since they may be spoken
           }
         } catch (err) {
           if (requestSignal.aborted) return;
+          finishReason = undefined;
           console.warn(
             'Gemini follow-up failed',
             err instanceof ProviderHttpError ? err.status : 'interrupted',
@@ -321,7 +331,7 @@ Keep your responses natural, conversational, and direct since they may be spoken
   }
 
   const GROQ_SYSTEM_PROMPT =
-    'You are Voxelle, a helpful voice-enabled AI assistant and ambient co-pilot. You can schedule calendar events (add_calendar_event), simulate smart-home controls (toggle_smart_home_device), evaluate arithmetic (calculate_expression), and check world times (get_world_time). Keep responses concise and conversational since they are spoken aloud.';
+    'You are Voxelle, a helpful voice-enabled AI assistant and ambient co-pilot. You can schedule calendar events (add_calendar_event), simulate smart-home controls (toggle_smart_home_device), evaluate arithmetic (calculate_expression), and check world times (get_world_time). Invites require download and import. Report failed or simulated actions explicitly. Keep responses concise and conversational since they are spoken aloud.';
 
   async function* groqTurn(
     messages: Array<Record<string, unknown>>,
@@ -387,6 +397,7 @@ Keep your responses natural, conversational, and direct since they may be spoken
         throw new Error('Malformed provider event');
       }
 
+      if ('error' in chunk) throw new Error('Groq stream error');
       const choice = chunk.choices?.[0];
       const finishReason = choice?.finish_reason
         ? choice.finish_reason === 'length'
@@ -473,7 +484,7 @@ Keep your responses natural, conversational, and direct since they may be spoken
         for (const acc of toolAccumulators.values()) {
           let parsedArgs: ToolCall['arguments'] = {};
           try {
-            parsedArgs = JSON.parse(acc.args || '{}') as ToolCall['arguments'];
+            parsedArgs = toolArgs(JSON.parse(acc.args || '{}'));
           } catch {
             parsedArgs = {};
           }
@@ -522,6 +533,7 @@ Keep your responses natural, conversational, and direct since they may be spoken
           }
         } catch (err) {
           if (requestSignal.aborted) return;
+          finishReason = undefined;
           console.warn(
             'Groq follow-up failed',
             err instanceof ProviderHttpError ? err.status : 'interrupted',
