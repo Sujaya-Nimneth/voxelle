@@ -132,9 +132,9 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
   }, []);
 
   const startAudioAnalyser = useCallback(async () => {
+    const generation = ++analyserGenerationRef.current;
     try {
       if (!navigator.mediaDevices?.getUserMedia) return;
-      const generation = ++analyserGenerationRef.current;
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (analyserGenerationRef.current !== generation) {
         // Stopped while the permission prompt was pending — abandon this stream.
@@ -189,9 +189,9 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
 
       updateMeter();
     } catch {
-      // Audio stream error is handled gracefully without breaking STT
+      if (generation === analyserGenerationRef.current) stopAudioAnalyser();
     }
-  }, []);
+  }, [stopAudioAnalyser]);
 
   const cancelListening = useCallback(() => {
     const current = recognitionRef.current;

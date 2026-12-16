@@ -79,7 +79,7 @@ export function useAssistant() {
     stopGenerating,
     announcement,
     retryBlocked,
-    retryLastMessage,
+    retryLastMessage: retryTurn,
     speakMessage,
     resetConversation,
     isBusy,
@@ -201,6 +201,11 @@ export function useAssistant() {
     cancelListening();
     return sendTyped(text);
   }, [cancelListening, sendTyped]);
+
+  const retryLastMessage = useCallback(() => {
+    cancelListening();
+    retryTurn();
+  }, [cancelListening, retryTurn]);
 
   const informed = useRef(false);
   const toggleListening = useCallback(() => {

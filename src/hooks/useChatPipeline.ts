@@ -56,6 +56,11 @@ export function useChatPipeline({
 
   const requestGenerationRef = useRef(0);
 
+  useEffect(() => () => {
+    requestGenerationRef.current++;
+    abortControllerRef.current?.abort();
+  }, []);
+
   // Mirrors messages so processMessage can read the latest history without
   // depending on the messages state array (which would churn its identity on
   // every message and cascade through sendTextMessage into memoized children).
@@ -82,8 +87,9 @@ export function useChatPipeline({
 
   // Helper to append a system error banner (dismissed on retry, never persisted)
   const appendSystemError = useCallback((content: string) => {
+    setAnnouncement(content);
     setMessages((prev) => [
-      ...prev,
+      ...prev.filter(m => m.role !== 'system'),
       { id: generateId(), role: 'system', content, timestamp: Date.now() },
     ]);
   }, []);
@@ -209,7 +215,6 @@ export function useChatPipeline({
             retryAfter.current = Date.now() + (Number(res.headers.get('Retry-After')) || 60) * 1000;
             setRetryBlocked(true);
           }
-          disarmTimeout();
           const errData = await res.json().catch(() => ({}));
           throw new Error(errData.error || `HTTP ${res.status}`);
         }
@@ -390,9 +395,6 @@ export function useChatPipeline({
           );
         }
 
-        // A newer request or reset superseded this one: it owns the busy flag
-        // and status now — exit without clobbering.
-        if (requestGenerationRef.current !== generation) return;
 
         isNetworkBusyRef.current = false;
 
@@ -403,7 +405,8 @@ export function useChatPipeline({
             setStatus('idle');
             addSessionEvent('Signal timed out', 'Retry available', 'warn');
           } else {
-            if (!fullText) appendSystemError('Generation cancelled.');
+            if (fullText) setAnnouncement('Response interrupted');
+            else appendSystemError('Generation cancelled.');
             setStatus('idle');
           }
           return;

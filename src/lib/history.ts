@@ -18,6 +18,10 @@ export function titleFromMessages(messages: Message[]) {
   return title ? title.slice(0, 42) + (title.length > 42 ? '…' : '') : 'New conversation';
 }
 
+function validDate(timestamp: number) {
+  return Number.isFinite(timestamp) && Number.isFinite(new Date(timestamp).getTime());
+}
+
 function clean(messages: Message[]) {
   return messages.filter(m => m.role !== 'system').slice(-50).map(
     ({ id, role, content, timestamp, image, hadImage, truncated }) => ({
@@ -69,7 +73,7 @@ export class HistoryStore {
   private messages(key: string) {
     return clean(this.records<Message>(key, m =>
       (m.role === 'assistant' || m.role === 'user') &&
-      typeof m.content === 'string' && Number.isFinite(m.timestamp)));
+      typeof m.content === 'string' && validDate(m.timestamp)));
   }
 
   read(id: string) {
@@ -78,7 +82,7 @@ export class HistoryStore {
 
   index() {
     const stored = this.records<ConversationMeta>(indexKey, c =>
-      typeof c.title === 'string' && Number.isFinite(c.createdAt) && Number.isFinite(c.updatedAt));
+      typeof c.title === 'string' && validDate(c.createdAt) && validDate(c.updatedAt));
     return [...this.unsaved.values(), ...stored.filter(c => !this.unsaved.has(c.id))];
   }
 
