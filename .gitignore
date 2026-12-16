@@ -43,3 +43,6 @@ next-env.d.ts
 
 # zcode session state
 /.zcode/
+
+/test-results/
+/playwright-report/
