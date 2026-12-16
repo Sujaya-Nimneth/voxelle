@@ -50,6 +50,7 @@ export function useAssistant() {
 
   const { sessionEvents, addSessionEvent } = useSessionEvents();
   const {
+    storageWarning,
     conversations: conversationList,
     activeId: activeConversationId,
     readActive,
@@ -226,6 +227,7 @@ export function useAssistant() {
     toolEvents,
     sessionEvents,
     // Threads
+    storageWarning,
     conversations: conversationList,
     activeConversationId,
     switchConversation: handleSwitchConversation,

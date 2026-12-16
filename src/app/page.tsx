@@ -50,6 +50,7 @@ const STATUS_ANNOUNCEMENTS: Record<AssistantStatus, string> = {
 
 function VoxelleWorkspace() {
   const {
+    storageWarning,
     status,
     messages,
     toolEvents,
@@ -340,12 +341,15 @@ function VoxelleWorkspace() {
         height="fill"
         contentPadding={0}
         banner={
+          <>
+          {storageWarning && <Text role="alert">Some history could not be loaded or saved. Copy important messages before leaving.</Text>}
           <PermissionWarning
             sttError={sttError}
             sttSupported={sttSupported}
             onDismissError={clearSttError}
             onFocusComposer={handleFocusComposer}
           />
+          </>
         }
         topNav={
           <TopNav
