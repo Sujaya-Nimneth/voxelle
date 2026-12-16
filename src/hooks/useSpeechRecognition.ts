@@ -75,8 +75,7 @@ function emptySubscribe() {
 
 function getSttClientSnapshot(): boolean {
   return (
-    typeof window !== 'undefined' &&
-    !!(window.SpeechRecognition || window.webkitSpeechRecognition)
+    typeof window !== 'undefined' && !!(window.SpeechRecognition || window.webkitSpeechRecognition)
   );
 }
 
@@ -204,19 +203,21 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
     setError(null);
   }, [stopAudioAnalyser]);
 
-  useEffect(() => () => {
-    const current = recognitionRef.current;
-    recognitionRef.current = null;
-    current?.abort();
-    stopAudioAnalyser();
-  }, [stopAudioAnalyser]);
+  useEffect(
+    () => () => {
+      const current = recognitionRef.current;
+      recognitionRef.current = null;
+      current?.abort();
+      stopAudioAnalyser();
+    },
+    [stopAudioAnalyser]
+  );
 
   const startListening = useCallback(() => {
     cancelListening();
     if (typeof window === 'undefined') return;
 
-    const SpeechRecognition =
-      window.SpeechRecognition || window.webkitSpeechRecognition;
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 
     if (!SpeechRecognition) return;
 
@@ -281,7 +282,9 @@ export function useSpeechRecognition(): UseSpeechRecognitionReturn {
           setError('No microphone found. Please connect a microphone and try again.');
           break;
         case 'network':
-          setError('Network error occurred during speech recognition. Please check your connection.');
+          setError(
+            'Network error occurred during speech recognition. Please check your connection.'
+          );
           break;
         default:
           setError(`Speech recognition notice: ${event.error}`);

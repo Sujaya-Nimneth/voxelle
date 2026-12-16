@@ -25,18 +25,24 @@ export function useConversations() {
     return () => window.removeEventListener('storage', sync);
   }, [store]);
 
-  const persistActive = useCallback((messages: Message[]) => {
-    if (current.current && !messages.some(m => m.isStreaming)) {
-      setConversations(store.save(current.current, messages));
-    }
-  }, [store]);
+  const persistActive = useCallback(
+    (messages: Message[]) => {
+      if (current.current && !messages.some((m) => m.isStreaming)) {
+        setConversations(store.save(current.current, messages));
+      }
+    },
+    [store]
+  );
 
   const readActive = useCallback((id?: string) => store.read(id ?? current.current ?? ''), [store]);
-  const switchTo = useCallback((id: string) => {
-    current.current = id;
-    setActiveId(id);
-    store.select(id);
-  }, [store]);
+  const switchTo = useCallback(
+    (id: string) => {
+      current.current = id;
+      setActiveId(id);
+      store.select(id);
+    },
+    [store]
+  );
 
   const createNew = useCallback(() => {
     const now = Date.now();
@@ -46,9 +52,21 @@ export function useConversations() {
     return id;
   }, [store, switchTo]);
 
-  const remove = useCallback((id: string) => {
-    setConversations(store.remove(id));
-  }, [store]);
+  const remove = useCallback(
+    (id: string) => {
+      setConversations(store.remove(id));
+    },
+    [store]
+  );
 
-  return { conversations, activeId, readActive, persistActive, switchTo, createNew, remove, storageWarning };
+  return {
+    conversations,
+    activeId,
+    readActive,
+    persistActive,
+    switchTo,
+    createNew,
+    remove,
+    storageWarning,
+  };
 }

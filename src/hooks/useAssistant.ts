@@ -152,7 +152,15 @@ export function useAssistant() {
       setMessages(stored);
       switchTo(id);
     },
-    [cancelListening, activeConversationId, readActive, resetConversation, setMessages, stopSpeaking, switchTo]
+    [
+      cancelListening,
+      activeConversationId,
+      readActive,
+      resetConversation,
+      setMessages,
+      stopSpeaking,
+      switchTo,
+    ]
   );
 
   const handleNewConversation = useCallback((): string => {
@@ -179,7 +187,13 @@ export function useAssistant() {
       }
       return null;
     },
-    [activeConversationId, conversationList, handleNewConversation, handleSwitchConversation, remove]
+    [
+      activeConversationId,
+      conversationList,
+      handleNewConversation,
+      handleSwitchConversation,
+      remove,
+    ]
   );
 
   // Watch speech recognition transcript
@@ -197,10 +211,13 @@ export function useAssistant() {
     processMessage(textToProcess, uploadedImage);
   }, [transcript, isBusy, clearTranscript, processMessage, uploadedImage]);
 
-  const sendTextMessage = useCallback((text: string) => {
-    cancelListening();
-    return sendTyped(text);
-  }, [cancelListening, sendTyped]);
+  const sendTextMessage = useCallback(
+    (text: string) => {
+      cancelListening();
+      return sendTyped(text);
+    },
+    [cancelListening, sendTyped]
+  );
 
   const retryLastMessage = useCallback(() => {
     cancelListening();
@@ -215,7 +232,12 @@ export function useAssistant() {
       addSessionEvent('Listening paused', 'Mic closed', 'normal');
     } else {
       if (!informed.current) {
-        if (!window.confirm('The audio meter runs locally. Your browser may send audio to its speech recognition service. Send the transcript to Voxelle when you finish speaking?')) return;
+        if (
+          !window.confirm(
+            'The audio meter runs locally. Your browser may send audio to its speech recognition service. Send the transcript to Voxelle when you finish speaking?'
+          )
+        )
+          return;
         informed.current = true;
       }
       // If Voxelle is speaking or idle, start listening immediately (interrupting speech)
@@ -225,8 +247,14 @@ export function useAssistant() {
   }, [isBusy, isListening, startListening, stopListening, stopSpeaking, addSessionEvent]);
 
   return {
-    status: status === 'processing' ? status : isListening ? 'listening' as const :
-      isSpeaking ? 'speaking' as const : 'idle' as const,
+    status:
+      status === 'processing'
+        ? status
+        : isListening
+          ? ('listening' as const)
+          : isSpeaking
+            ? ('speaking' as const)
+            : ('idle' as const),
     cancelListening,
     messages,
     toolEvents,

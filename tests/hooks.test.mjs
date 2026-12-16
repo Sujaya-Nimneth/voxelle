@@ -29,8 +29,7 @@ globalThis.localStorage = {
   removeItem: (k) => data.delete(k),
 };
 const recognition = {};
-let 
-  spoken = [],
+let spoken = [],
   a,
   requests = [];
 window.confirm = () => true;
@@ -173,4 +172,67 @@ test('voice sessions, interrupted streams, retries and uploads stay isolated', a
   await waitForQueue();
   assert.equal(a.uploadedImage, 'B');
   assert.deepEqual(spoken, ['Finished.']);
+});
+
+test('stop settles running tools and a late response cannot mutate the new thread', async (t) => {
+  root = createRoot(document.querySelector('main'));
+  await mount();
+  t.after(async () => {
+    await act(async () => root.unmount());
+  });
+  let stream;
+  globalThis.fetch = async (_, options) =>
+    new Response(
+      new ReadableStream({
+        start(controller) {
+          stream = controller;
+          options.signal.addEventListener('abort', () => controller.error(options.signal.reason));
+        },
+      })
+    );
+  await act(async () => {
+    a.sendTextMessage('Cancel this');
+  });
+  await act(async () => {
+    stream.enqueue(
+      new TextEncoder().encode(
+        '{"type":"tool","toolCall":{"id":"one","name":"calculate_expression","status":"executing","arguments":{}}}\n{"type":"delta","text":"part"}\n'
+      )
+    );
+  });
+  await act(async () => {
+    a.speakMessage('previous reply');
+  });
+  assert.equal(a.status, 'processing');
+  await act(async () => {
+    a.stopGenerating();
+  });
+  assert.equal(a.messages.at(-1).truncated, true);
+  assert.equal(a.toolEvents.at(-1).toolCall.status, 'failed');
+  assert.equal(a.status, 'idle');
+  let resolve;
+  globalThis.fetch = () =>
+    new Promise((r) => {
+      resolve = r;
+    });
+  await act(async () => {
+    a.sendTextMessage('switch');
+  });
+  await act(async () => {
+    a.newConversation();
+  });
+  await act(async () => {
+    resolve(new Response('{"type":"delta","text":"late"}\n{"type":"done"}'));
+  });
+  assert.deepEqual(a.messages, []);
+  assert.deepEqual(a.toolEvents, []);
+  globalThis.fetch = async () =>
+    new Response('{}', { status: 429, headers: { 'Retry-After': '1' } });
+  await act(async () => {
+    a.sendTextMessage('rate limit');
+  });
+  assert.equal(a.retryBlocked, true);
+  await act(async () => {
+    assert.equal(a.sendTextMessage('wait'), false);
+  });
 });

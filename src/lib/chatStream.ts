@@ -1,4 +1,4 @@
-import type { ChatStreamEvent, ToolCall } from '@/types/types';
+import type { ChatStreamEvent, Message, ToolCall } from '@/types/types';
 
 export type StreamMetaEvent = Extract<ChatStreamEvent, { type: 'meta' }>;
 
@@ -130,4 +130,20 @@ export function turnOutcome(result: ChatStreamResult, text: string, cancelled = 
   if (!text.trim()) return 'failed';
   if (!result.done || (result.finishReason && result.finishReason !== 'STOP')) return 'interrupted';
   return 'complete';
+}
+
+// All terminal paths settle the same placeholder, including deltas still
+// waiting for the render throttle. No empty assistant rows survive.
+export function settleReply(
+  messages: Message[],
+  id: string,
+  text: string,
+  outcome: ReturnType<typeof turnOutcome>
+) {
+  if (!text.trim()) return messages.filter((m) => m.id !== id);
+  return messages.map((m) =>
+    m.id === id
+      ? { ...m, content: text, isStreaming: false, truncated: outcome !== 'complete' || undefined }
+      : m
+  );
 }
